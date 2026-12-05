@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ImageBackground,
   Linking,
   Pressable,
   ScrollView,
@@ -12,11 +11,15 @@ import {
 import { GOVT_SCHEMES, SCHEME_CATEGORIES } from '../services/govtSchemes';
 import { t } from '../languages/uiText';
 import { translateGovtSchemes } from '../services/translationService';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
-const farmImage = require('../assests/images/field.jpg');
-
-function SchemeCard({ scheme, selectedLanguage, categoryLabel, onApply, onCall }) {
+function SchemeCard({
+  scheme,
+  selectedLanguage,
+  categoryLabel,
+  onApply,
+  onCall,
+}) {
   const [expanded, setExpanded] = useState(false);
   const category = SCHEME_CATEGORIES[scheme.category] || {};
 
@@ -24,35 +27,34 @@ function SchemeCard({ scheme, selectedLanguage, categoryLabel, onApply, onCall }
     <Pressable
       style={({ pressed }) => [
         styles.card,
-        { borderLeftColor: category.color || colors.emerald },
-        pressed && { opacity: 0.95 },
+        { borderLeftColor: category.color || minimal.accent },
+        pressed && styles.pressedCard,
       ]}
       onPress={() => setExpanded(!expanded)}
     >
       <View style={styles.cardHeader}>
-        <View style={styles.schemeIconBox}>
-          <Text style={styles.schemeIcon}>{scheme.icon}</Text>
-        </View>
         <View style={styles.schemeInfo}>
           <Text style={styles.schemeName}>{scheme.name}</Text>
           <Text style={styles.schemeFullName}>{scheme.fullName}</Text>
         </View>
-        <View style={[styles.categoryBadge, { backgroundColor: (category.color || colors.emerald) + '18' }]}>
-          <Text style={[styles.categoryText, { color: category.color || colors.emerald }]}>
-            {categoryLabel}
-          </Text>
+        <View style={styles.categoryBadge}>
+          <Text style={styles.categoryText}>{categoryLabel}</Text>
         </View>
       </View>
 
       <View style={styles.benefitBox}>
-        <Text style={styles.benefitLabel}>{t(selectedLanguage, 'schemeBenefit')}</Text>
+        <Text style={styles.benefitLabel}>
+          {t(selectedLanguage, 'schemeBenefit')}
+        </Text>
         <Text style={styles.benefitText}>{scheme.benefit}</Text>
       </View>
 
       {expanded && (
         <View style={styles.expandedContent}>
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>✅ {t(selectedLanguage, 'schemeEligibility')}</Text>
+            <Text style={styles.sectionTitle}>
+              {t(selectedLanguage, 'schemeEligibility')}
+            </Text>
             {scheme.eligibility.map((item, i) => (
               <View key={i} style={styles.bulletRow}>
                 <View style={styles.bulletDot} />
@@ -62,22 +64,26 @@ function SchemeCard({ scheme, selectedLanguage, categoryLabel, onApply, onCall }
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>📄 {t(selectedLanguage, 'schemeDocuments')}</Text>
+            <Text style={styles.sectionTitle}>
+              {t(selectedLanguage, 'schemeDocuments')}
+            </Text>
             <Text style={styles.docsText}>{scheme.documents.join(', ')}</Text>
           </View>
 
           <View style={styles.actionsRow}>
             <Pressable
-              style={({ pressed }) => [styles.applyBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.applyBtn, pressed && styles.pressed]}
               onPress={() => onApply(scheme.applyUrl)}
             >
-              <Text style={styles.applyText}>🌐 {t(selectedLanguage, 'schemeApplyOnline')}</Text>
+              <Text style={styles.applyText}>
+                {t(selectedLanguage, 'schemeApplyOnline')} →
+              </Text>
             </Pressable>
             <Pressable
-              style={({ pressed }) => [styles.callBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.callBtn, pressed && styles.pressed]}
               onPress={() => onCall(scheme.helpline)}
             >
-              <Text style={styles.callText}>📞 {scheme.helpline}</Text>
+              <Text style={styles.callText}>{scheme.helpline}</Text>
             </Pressable>
           </View>
         </View>
@@ -85,7 +91,9 @@ function SchemeCard({ scheme, selectedLanguage, categoryLabel, onApply, onCall }
 
       <View style={styles.expandRow}>
         <Text style={styles.expandHint}>
-          {expanded ? '▲ ' + t(selectedLanguage, 'schemeTapLess') : '▼ ' + t(selectedLanguage, 'schemeTapMore')}
+          {expanded
+            ? t(selectedLanguage, 'schemeTapLess')
+            : t(selectedLanguage, 'schemeTapMore')}
         </Text>
       </View>
     </Pressable>
@@ -122,17 +130,18 @@ export default function GovtSchemesScreen({ selectedLanguage, onBack }) {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      schemes = schemes.filter(s =>
-        s.name.toLowerCase().includes(q) ||
-        s.fullName.toLowerCase().includes(q) ||
-        s.benefit.toLowerCase().includes(q)
+      schemes = schemes.filter(
+        s =>
+          s.name.toLowerCase().includes(q) ||
+          s.fullName.toLowerCase().includes(q) ||
+          s.benefit.toLowerCase().includes(q),
       );
     }
 
     return schemes;
   }, [searchQuery, selectedCategory, translatedSchemes]);
 
-  const handleApply = async (url) => {
+  const handleApply = async url => {
     try {
       await Linking.openURL(url);
     } catch (error) {
@@ -140,7 +149,7 @@ export default function GovtSchemesScreen({ selectedLanguage, onBack }) {
     }
   };
 
-  const handleCall = async (number) => {
+  const handleCall = async number => {
     try {
       await Linking.openURL(`tel:${number}`);
     } catch (error) {
@@ -162,100 +171,106 @@ export default function GovtSchemesScreen({ selectedLanguage, onBack }) {
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Pressable onPress={onBack} style={styles.backBtn}>
-              <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
-            </Pressable>
-            <View style={styles.headerCenter}>
-              <Text style={styles.title}>🏛️ {t(selectedLanguage, 'govtSchemes')}</Text>
-              <Text style={styles.subtitle}>{t(selectedLanguage, 'govtSchemesSubtitle')}</Text>
-            </View>
-            <View style={styles.headerSpacer} />
-          </View>
-
-          {/* Search Box */}
-          <View style={styles.searchBox}>
-            <Text style={styles.searchIcon}>🔍</Text>
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t(selectedLanguage, 'schemeSearch')}
-              placeholderTextColor={colors.faint}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-          </View>
-
-          {/* Category Filter Pills */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.categoriesScroll}
-            contentContainerStyle={styles.categoriesContent}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Unified Top Header */}
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={onBack}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
           >
-            <Pressable
+            <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.titleSection}>
+          <Text style={styles.title}>{t(selectedLanguage, 'govtSchemes')}</Text>
+          <Text style={styles.subtitle}>
+            {t(selectedLanguage, 'govtSchemesSubtitle')}
+          </Text>
+        </View>
+
+        {/* Search Input */}
+        <TextInput
+          style={styles.searchInput}
+          placeholder={t(selectedLanguage, 'schemeSearch')}
+          placeholderTextColor={minimal.inkTertiary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+
+        {/* Horizontal Rectangular Category Filter Tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.categoriesScroll}
+          contentContainerStyle={styles.categoriesContent}
+        >
+          <Pressable
+            style={[
+              styles.categoryTab,
+              !selectedCategory && styles.categoryTabActive,
+            ]}
+            onPress={() => setSelectedCategory(null)}
+          >
+            <Text
               style={[
-                styles.categoryChip,
-                !selectedCategory && styles.categoryChipActive,
+                styles.categoryTabText,
+                !selectedCategory && styles.categoryTabTextActive,
               ]}
-              onPress={() => setSelectedCategory(null)}
             >
-              <Text
+              {t(selectedLanguage, 'schemeAll')}
+            </Text>
+          </Pressable>
+
+          {categories.map(([key]) => {
+            const labelKey = categoryLabelKeyMap[key] || 'schemeAll';
+            const label = t(selectedLanguage, labelKey);
+            const isActive = selectedCategory === key;
+
+            return (
+              <Pressable
+                key={key}
                 style={[
-                  styles.categoryChipText,
-                  !selectedCategory && styles.categoryChipTextActive,
+                  styles.categoryTab,
+                  isActive && styles.categoryTabActive,
                 ]}
+                onPress={() => setSelectedCategory(isActive ? null : key)}
               >
-                {t(selectedLanguage, 'schemeAll')}
-              </Text>
-            </Pressable>
-
-            {categories.map(([key, cat]) => {
-              const labelKey = categoryLabelKeyMap[key] || 'schemeAll';
-              const label = t(selectedLanguage, labelKey);
-              const isActive = selectedCategory === key;
-
-              return (
-                <Pressable
-                  key={key}
+                <Text
                   style={[
-                    styles.categoryChip,
-                    isActive && { backgroundColor: (cat.color || colors.emerald) + '25', borderColor: cat.color },
+                    styles.categoryTabText,
+                    isActive && styles.categoryTabTextActive,
                   ]}
-                  onPress={() => setSelectedCategory(isActive ? null : key)}
                 >
-                  <Text style={styles.categoryIcon}>{cat.icon}</Text>
-                  <Text
-                    style={[
-                      styles.categoryChipText,
-                      isActive && { color: cat.color || colors.emerald, fontWeight: '800' },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-          {/* Schemes Count */}
-          <View style={styles.countRow}>
-            <Text style={styles.countText}>
-              {filteredSchemes.length} {t(selectedLanguage, 'govtSchemes')} Available
+        {/* Schemes Count */}
+        <View style={styles.countRow}>
+          <Text style={styles.countText}>
+            {t(selectedLanguage, 'schemeShowing', {
+              count: filteredSchemes.length,
+            })}
+          </Text>
+        </View>
+
+        {/* Schemes List */}
+        {filteredSchemes.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>
+              {t(selectedLanguage, 'schemeNoResults')}
             </Text>
           </View>
-
-          {/* Schemes List */}
-          {filteredSchemes.map((scheme) => {
+        ) : (
+          filteredSchemes.map(scheme => {
             const labelKey = categoryLabelKeyMap[scheme.category] || 'schemeAll';
             const categoryLabel = t(selectedLanguage, labelKey);
 
@@ -269,9 +284,9 @@ export default function GovtSchemesScreen({ selectedLanguage, onBack }) {
                 onCall={handleCall}
               />
             );
-          })}
-        </ScrollView>
-      </ImageBackground>
+          })
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -279,287 +294,279 @@ export default function GovtSchemesScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 48,
   },
-  header: {
+  pressed: {
+    opacity: 0.72,
+  },
+  pressedCard: {
+    opacity: 0.94,
+  },
+
+  // Unified Header
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    marginTop: 4,
+    marginBottom: 16,
   },
   backBtn: {
+    alignSelf: 'flex-start',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  headerCenter: {
-    alignItems: 'center',
+  titleSection: {
+    marginBottom: 16,
   },
   title: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
+    lineHeight: 32,
   },
   subtitle: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 2,
-  },
-  headerSpacer: {
-    width: 44,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    marginTop: 4,
+    lineHeight: 20,
   },
 
   // Search
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 14,
-    marginBottom: spacing.md,
-  },
-  searchIcon: {
-    fontSize: 14,
-    marginRight: 8,
-  },
   searchInput: {
-    flex: 1,
-    color: '#ffffff',
-    fontSize: 13,
-    paddingVertical: 10,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    color: minimal.ink,
+    fontSize: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    marginBottom: 14,
   },
 
-  // Category Filters
+  // Category Filter Tabs
   categoriesScroll: {
-    marginBottom: spacing.md,
+    marginBottom: 14,
   },
   categoriesContent: {
     gap: 8,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.full,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+  categoryTab: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    gap: 6,
+    borderColor: minimal.border,
   },
-  categoryChipActive: {
-    backgroundColor: 'rgba(52, 211, 153, 0.18)',
-    borderColor: colors.emerald,
+  categoryTabActive: {
+    backgroundColor: minimal.ink,
+    borderColor: minimal.ink,
   },
-  categoryIcon: {
-    fontSize: 12,
-  },
-  categoryChipText: {
-    fontSize: 11,
+  categoryTabText: {
+    fontSize: 13,
     fontWeight: '600',
-    color: colors.inkSecondary,
+    color: minimal.inkSecondary,
   },
-  categoryChipTextActive: {
-    color: colors.emerald,
-    fontWeight: '800',
+  categoryTabTextActive: {
+    color: minimal.accentInk,
+    fontWeight: '700',
   },
   countRow: {
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   countText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: colors.muted,
+    color: minimal.inkTertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
+  },
+  emptyCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 24,
+    alignItems: 'center',
+  },
+  emptyText: {
+    color: minimal.inkSecondary,
+    fontSize: 14,
   },
 
   // Scheme Card
   card: {
-    backgroundColor: 'rgba(18, 36, 25, 0.88)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: minimal.border,
     borderLeftWidth: 4,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    padding: 16,
+    marginBottom: 12,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: 10,
-    marginBottom: spacing.md,
-  },
-  schemeIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  schemeIcon: {
-    fontSize: 18,
+    marginBottom: 12,
   },
   schemeInfo: {
     flex: 1,
   },
   schemeName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 17,
+    fontWeight: '700',
+    color: minimal.ink,
   },
   schemeFullName: {
-    fontSize: 11,
-    color: colors.muted,
+    fontSize: 12,
+    color: minimal.inkSecondary,
     marginTop: 2,
+    lineHeight: 17,
   },
   categoryBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
+    backgroundColor: minimal.surfaceMuted,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   categoryText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '600',
+    color: minimal.inkSecondary,
   },
   benefitBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: radii.md,
-    padding: 10,
-    marginBottom: 6,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 12,
+    marginBottom: 8,
   },
   benefitLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.emerald,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.accent,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
-    marginBottom: 3,
+    marginBottom: 4,
   },
   benefitText: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 18,
+    fontSize: 14,
+    color: minimal.ink,
+    lineHeight: 20,
+    fontWeight: '500',
   },
 
   // Expanded
   expandedContent: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
+    marginTop: 10,
+    paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: minimal.border,
   },
   section: {
-    marginBottom: spacing.md,
+    marginBottom: 14,
   },
   sectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+    color: minimal.ink,
     marginBottom: 6,
   },
   bulletRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
-    marginBottom: 4,
+    gap: 8,
+    marginBottom: 5,
   },
   bulletDot: {
-    width: 4,
-    height: 4,
+    width: 5,
+    height: 5,
     borderRadius: 2,
-    backgroundColor: colors.emerald,
-    marginTop: 6,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.accent,
+    marginTop: 7,
   },
   listItem: {
     flex: 1,
-    fontSize: 12,
-    color: colors.inkSecondary,
-    lineHeight: 17,
+    fontSize: 13,
+    color: minimal.inkSecondary,
+    lineHeight: 19,
   },
   docsText: {
-    fontSize: 12,
-    color: colors.muted,
-    lineHeight: 17,
+    fontSize: 13,
+    color: minimal.inkSecondary,
+    lineHeight: 19,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: spacing.sm,
+    marginTop: 4,
   },
   applyBtn: {
     flex: 1,
-    backgroundColor: '#1b6334',
-    borderRadius: radii.md,
-    paddingVertical: 10,
+    backgroundColor: minimal.accent,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    paddingVertical: 12,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
   },
   applyText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
+    color: minimal.accentInk,
+    fontSize: 13,
+    fontWeight: '700',
   },
   callBtn: {
     flex: 1,
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderRadius: radii.md,
-    paddingVertical: 10,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
+    borderColor: minimal.border,
   },
   callText: {
-    color: colors.gold,
-    fontSize: 12,
-    fontWeight: '800',
+    color: minimal.ink,
+    fontSize: 13,
+    fontWeight: '700',
   },
   expandRow: {
     alignItems: 'center',
     marginTop: 4,
   },
   expandHint: {
-    fontSize: 10,
-    color: colors.muted,
-    fontWeight: '700',
+    fontSize: 12,
+    color: minimal.inkTertiary,
+    fontWeight: '600',
   },
 });

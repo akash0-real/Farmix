@@ -43,8 +43,6 @@ function AppContent() {
     }
   }, [isAuthenticated, selectedLanguage, setLanguage, user.language]);
 
-  const isAuthOrOnboarding = screen !== 'app';
-
   // Show loading screen while checking auth state
   if (isLoading && isAuthenticated) {
     return (
@@ -77,11 +75,11 @@ function AppContent() {
   return (
     <>
       <StatusBar
-        barStyle={isAuthOrOnboarding ? 'dark-content' : 'light-content'}
-        backgroundColor={isAuthOrOnboarding ? minimal.bg : 'transparent'}
+        barStyle="dark-content"
+        backgroundColor={minimal.bg}
         translucent
       />
-      <SafeAreaView style={[styles.safeArea, isAuthOrOnboarding && styles.safeAreaLight]}>
+      <SafeAreaView style={styles.safeArea}>
         {screen === 'preLogin' ? (
           <PreLoginScreen
             selectedLanguage={selectedLanguage}
@@ -136,9 +134,6 @@ function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#08120b',
-  },
-  safeAreaLight: {
     backgroundColor: minimal.bg,
   },
   loadingContainer: {

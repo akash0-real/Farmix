@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
 export default function AlertBadge({ text = 'Alert', type = 'info' }) {
   const isCritical = type === 'critical' || type === 'high';
@@ -20,7 +20,16 @@ export default function AlertBadge({ text = 'Alert', type = 'info' }) {
 
   return (
     <View style={[styles.badge, badgeStyle]}>
-      <View style={[styles.dot, isCritical ? styles.criticalDot : isModerate ? styles.moderateDot : styles.infoDot]} />
+      <View
+        style={[
+          styles.dot,
+          isCritical
+            ? styles.criticalDot
+            : isModerate
+            ? styles.moderateDot
+            : styles.infoDot,
+        ]}
+      />
       <Text style={[styles.text, textStyle]}>{text}</Text>
     </View>
   );
@@ -31,7 +40,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: radii.full,
+    borderRadius: 8,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderWidth: 1,
@@ -43,34 +53,34 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   info: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.28)',
+    backgroundColor: minimal.accentSoft,
+    borderColor: minimal.accent,
   },
   infoDot: {
-    backgroundColor: colors.emerald,
+    backgroundColor: minimal.accent,
   },
   infoText: {
-    color: colors.emerald,
+    color: minimal.accent,
   },
   moderate: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderColor: 'rgba(251, 191, 36, 0.3)',
+    backgroundColor: minimal.warningSoft,
+    borderColor: minimal.warning,
   },
   moderateDot: {
-    backgroundColor: colors.gold,
+    backgroundColor: minimal.warning,
   },
   moderateText: {
-    color: colors.gold,
+    color: minimal.warning,
   },
   critical: {
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
-    borderColor: 'rgba(248, 113, 113, 0.35)',
+    backgroundColor: minimal.dangerSoft,
+    borderColor: minimal.danger,
   },
   criticalDot: {
-    backgroundColor: colors.coral,
+    backgroundColor: minimal.danger,
   },
   criticalText: {
-    color: colors.coral,
+    color: minimal.danger,
   },
   text: {
     fontSize: 11,

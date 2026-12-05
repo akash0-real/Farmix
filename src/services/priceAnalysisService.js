@@ -3,7 +3,16 @@
  * Analyzes mandi prices and provides insights for farmers
  */
 
-import { GEMINI_API_KEY, GEMINI_MODEL_NAME } from '../config/localSecrets';
+let GEMINI_API_KEY = 'PASTE_GEMINI_API_KEY_HERE';
+let GEMINI_MODEL_NAME = 'gemini-2.5-flash';
+try {
+  // Keep real keys in src/config/localSecrets.js (gitignored).
+  const localSecrets = require('../config/localSecrets');
+  GEMINI_API_KEY = localSecrets.GEMINI_API_KEY || GEMINI_API_KEY;
+  GEMINI_MODEL_NAME = localSecrets.GEMINI_MODEL_NAME || GEMINI_MODEL_NAME;
+} catch (error) {
+  // Fall back to placeholder when local secret file is missing.
+}
 
 /**
  * Analyze price trends and provide recommendations

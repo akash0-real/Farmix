@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  ImageBackground,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -20,10 +19,12 @@ import { t } from '../languages/uiText';
 import { getTtsCode } from '../languages/languageConfig';
 import { useUser } from '../context/UserContext';
 import { translateCropDoctorResult } from '../services/translationService';
-import { detectDiseaseOffline, initTensorFlow, isOfflineDetectionAvailable } from '../services/tensorflowService';
-import { colors, radii, spacing } from '../theme/theme';
-
-const farmImage = require('../assests/images/field.jpg');
+import {
+  detectDiseaseOffline,
+  initTensorFlow,
+  isOfflineDetectionAvailable,
+} from '../services/tensorflowService';
+import { minimal } from '../theme/theme';
 
 function ResultSection({ title, items }) {
   if (!items?.length) return null;
@@ -54,7 +55,13 @@ function PredictionSection({ predictions, title }) {
             : null) ||
           'N/A';
         return (
-          <View key={`${label}-${confidenceValue}-${index}`} style={styles.predictionRow}>
+          <View
+            key={`${label}-${confidenceValue}-${index}`}
+            style={[
+              styles.predictionRow,
+              index === predictions.length - 1 && styles.predictionRowLast,
+            ]}
+          >
             <Text style={styles.predictionLabel}>{label}</Text>
             <View style={styles.predictionBadge}>
               <Text style={styles.predictionConfidence}>{confidenceValue}</Text>
@@ -64,6 +71,28 @@ function PredictionSection({ predictions, title }) {
       })}
     </View>
   );
+}
+
+function getSeverityStyle(severity) {
+  if (severity === 'High') {
+    return {
+      bg: minimal.dangerSoft,
+      color: minimal.danger,
+      border: minimal.danger,
+    };
+  }
+  if (severity === 'Moderate') {
+    return {
+      bg: minimal.warningSoft,
+      color: minimal.warning,
+      border: minimal.warning,
+    };
+  }
+  return {
+    bg: minimal.accentSoft,
+    color: minimal.accent,
+    border: minimal.accent,
+  };
 }
 
 export default function CropDoctorScreen({ selectedLanguage, onBack }) {
@@ -205,7 +234,10 @@ export default function CropDoctorScreen({ selectedLanguage, onBack }) {
           setIsOfflineMode(true);
         } catch (offlineError) {
           setIsScanning(false);
-          Alert.alert(tt('cropDoctorScanFailedTitle'), offlineError?.message || tt('cropDoctorScanFailedGeneric'));
+          Alert.alert(
+            tt('cropDoctorScanFailedTitle'),
+            offlineError?.message || tt('cropDoctorScanFailedGeneric'),
+          );
           return;
         }
       } else {
@@ -233,8 +265,12 @@ export default function CropDoctorScreen({ selectedLanguage, onBack }) {
       `${tt('cropDoctorSpeechSeverity')}: ${severityWord}.`,
       `${tt('cropDoctorSpeechConfidence')}: ${result.confidence}.`,
       result.summary || '',
-      communityAlert ? tt('cropDoctorSpeechCommunityAlert', { radiusKm: communityAlert.radiusKm }) : '',
-    ].filter(Boolean).join(' ');
+      communityAlert
+        ? tt('cropDoctorSpeechCommunityAlert', { radiusKm: communityAlert.radiusKm })
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     Tts.stop();
     setTimeout(() => Tts.speak(speech), 500);
@@ -277,7 +313,9 @@ export default function CropDoctorScreen({ selectedLanguage, onBack }) {
     if (!scanResult) return;
     const treatment = scanResult.treatment?.join('. ') || '';
     Tts.stop();
-    Tts.speak(`${tt('cropDoctorListenPrefix')} ${scanResult.diseaseName || scanResult.disease}. ${treatment}`);
+    Tts.speak(
+      `${tt('cropDoctorListenPrefix')} ${scanResult.diseaseName || scanResult.disease}. ${treatment}`,
+    );
   };
 
   const handleReset = () => {
@@ -287,251 +325,240 @@ export default function CropDoctorScreen({ selectedLanguage, onBack }) {
     Tts.stop();
   };
 
+  const offlineReady = tfReady || isOfflineDetectionAvailable();
+  const severityStyle = getSeverityStyle(scanResult?.severity);
+
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Pressable onPress={onBack} style={styles.backBtn}>
-              <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <Pressable
+              onPress={onBack}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.backText}>{tt('backArrow')}</Text>
             </Pressable>
-            <View style={styles.headerCenter}>
-              <Text style={styles.title}>🌿 {t(selectedLanguage, 'cropDoctor')}</Text>
-              <Text style={styles.subtitle}>{t(selectedLanguage, 'aiDiseaseDetection')}</Text>
-            </View>
-            <View style={styles.headerSpacer} />
+
+            {capturedImage ? (
+              <Pressable
+                onPress={handleReset}
+                style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.headerActionText}>{tt('cropDoctorClearPhoto')}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          {/* Precision Optical Scanner Box */}
-          <View style={styles.scannerCard}>
+          <Text style={styles.title}>{tt('cropDoctor')}</Text>
+          <Text style={styles.subtitle}>{tt('aiDiseaseDetection')}</Text>
+        </View>
+
+        <View style={styles.captureCard}>
+          <View style={styles.modeRow}>
+            <View
+              style={[
+                styles.modeBadge,
+                isOfflineMode ? styles.modeBadgeOffline : styles.modeBadgeOnline,
+              ]}
+            >
+              <View
+                style={[
+                  styles.modeDot,
+                  {
+                    backgroundColor: isOfflineMode ? minimal.warning : minimal.accent,
+                  },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.modeText,
+                  { color: isOfflineMode ? minimal.warning : minimal.accent },
+                ]}
+              >
+                {isOfflineMode ? tt('offlineMode') : tt('live')}
+              </Text>
+            </View>
+
+            {offlineReady && !isOfflineMode ? (
+              <Text style={styles.offlineReadyText}>{tt('offlineMode')}</Text>
+            ) : null}
+          </View>
+
+          <View style={styles.previewFrame}>
             {capturedImage?.uri ? (
-              <View style={styles.imagePreviewWrap}>
-                <Image source={{ uri: capturedImage.uri }} style={styles.previewImage} />
-                <View style={styles.scannerReticleTL} />
-                <View style={styles.scannerReticleTR} />
-                <View style={styles.scannerReticleBL} />
-                <View style={styles.scannerReticleBR} />
-              </View>
+              <Image source={{ uri: capturedImage.uri }} style={styles.previewImage} />
             ) : (
-              <View style={styles.emptyScanner}>
-                <View style={styles.scannerReticleTL} />
-                <View style={styles.scannerReticleTR} />
-                <View style={styles.scannerReticleBL} />
-                <View style={styles.scannerReticleBR} />
-                <View style={styles.emptyScannerIconCircle}>
-                  <Text style={styles.emptyScannerGlyph}>📸</Text>
-                </View>
-                <Text style={styles.emptyScannerTitle}>{tt('cropDoctorNoPhotoYet')}</Text>
-                <Text style={styles.emptyScannerHint}>{tt('cropDoctorNoPhotoHint')}</Text>
+              <View style={styles.emptyPreview}>
+                <Text style={styles.emptyTitle}>{tt('cropDoctorNoPhotoYet')}</Text>
+                <Text style={styles.emptyHint}>{tt('cropDoctorNoPhotoHint')}</Text>
               </View>
             )}
           </View>
 
-          {/* Capture Actions */}
           <View style={styles.buttonRow}>
             <Pressable
-              style={({ pressed }) => [styles.captureBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.captureBtn, pressed && styles.pressed]}
               onPress={handleCapture}
             >
               <Text style={styles.captureBtnText}>
-                {capturedImage ? `📷 ${tt('cropDoctorRetake')}` : `📷 ${tt('cropDoctorOpenCamera')}`}
+                {capturedImage ? tt('cropDoctorRetake') : tt('cropDoctorOpenCamera')}
               </Text>
             </Pressable>
 
             <Pressable
-              style={({ pressed }) => [styles.galleryBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.galleryBtn, pressed && styles.pressed]}
               onPress={handlePickFromGallery}
             >
-              <Text style={styles.galleryBtnText}>🖼️ {tt('cropDoctorGallery')}</Text>
+              <Text style={styles.galleryBtnText}>{tt('cropDoctorGallery')}</Text>
             </Pressable>
           </View>
 
-          {/* Primary Analyze Button */}
           <Pressable
             style={({ pressed }) => [
               styles.analyzeBtn,
               (!capturedImage || isScanning) && styles.btnDisabled,
-              pressed && capturedImage && !isScanning && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+              pressed && capturedImage && !isScanning && styles.pressed,
             ]}
             onPress={handleAnalyze}
             disabled={!capturedImage || isScanning}
           >
             {isScanning ? (
               <View style={styles.scanningRow}>
-                <ActivityIndicator color="#ffffff" />
-                <Text style={styles.scanningText}>Analyzing Crop Pathology...</Text>
+                <ActivityIndicator color={minimal.accentInk} />
+                <Text style={styles.scanningText}>Analyzing crop sample...</Text>
               </View>
             ) : (
-              <Text style={styles.analyzeBtnText}>⚡ {tt('cropDoctorAnalyze')}</Text>
-            )}
-          </Pressable>
-
-          {capturedImage && (
-            <Pressable style={styles.resetBtn} onPress={handleReset}>
-              <Text style={styles.resetBtnText}>{tt('cropDoctorClearPhoto')}</Text>
-            </Pressable>
-          )}
-
-          {/* Tips Card (when no result yet) */}
-          {!scanResult && (
-            <View style={styles.tipCard}>
-              <Text style={styles.tipHeading}>📋 {tt('cropDoctorPhotoTips')}</Text>
-              <Text style={styles.tipRow}>• {tt('cropDoctorTipCaptureSingleLeaf')}</Text>
-              <Text style={styles.tipRow}>• {tt('cropDoctorTipAvoidShadows')}</Text>
-              <Text style={styles.tipRow}>• {tt('cropDoctorTipIncludeDamage')}</Text>
-            </View>
-          )}
-
-          {/* Diagnostic Report Panel */}
-          {capturedImage && scanResult && (
-            <View style={styles.reportWrap}>
-              {/* Offline Warning (if applicable) */}
-              {isOfflineMode && (
-                <View style={styles.offlineBox}>
-                  <Text style={styles.offlineIcon}>📴</Text>
-                  <View style={styles.offlineContent}>
-                    <Text style={styles.offlineTitle}>{tt('offlineAnalysis')}</Text>
-                    <Text style={styles.offlineHint}>{tt('offlineAnalysisHint')}</Text>
-                    {offlineReason ? (
-                      <Text style={styles.offlineReason}>
-                        {tt('errorTitle')}: {offlineReason}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              )}
-
-              {/* Severity Gauge */}
-              <View
+              <Text
                 style={[
-                  styles.severityPillBanner,
-                  {
-                    backgroundColor:
-                      scanResult.severity === 'High'
-                        ? 'rgba(248, 113, 113, 0.15)'
-                        : scanResult.severity === 'Moderate'
-                        ? 'rgba(251, 191, 36, 0.15)'
-                        : 'rgba(52, 211, 153, 0.15)',
-                    borderColor:
-                      scanResult.severity === 'High'
-                        ? 'rgba(248, 113, 113, 0.4)'
-                        : scanResult.severity === 'Moderate'
-                        ? 'rgba(251, 191, 36, 0.4)'
-                        : 'rgba(52, 211, 153, 0.4)',
-                  },
+                  styles.analyzeBtnText,
+                  (!capturedImage || isScanning) && styles.analyzeBtnTextDisabled,
                 ]}
               >
-                <View
-                  style={[
-                    styles.severityDot,
-                    {
-                      backgroundColor:
-                        scanResult.severity === 'High'
-                          ? colors.coral
-                          : scanResult.severity === 'Moderate'
-                          ? colors.gold
-                          : colors.emerald,
-                    },
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.severityText,
-                    {
-                      color:
-                        scanResult.severity === 'High'
-                          ? colors.coral
-                          : scanResult.severity === 'Moderate'
-                          ? colors.gold
-                          : colors.emerald,
-                    },
-                  ]}
-                >
-                  {scanResult.severity?.toUpperCase()} {tt('cropDoctorSeverity')}
-                </Text>
-              </View>
+                {tt('cropDoctorAnalyze')}
+              </Text>
+            )}
+          </Pressable>
+        </View>
 
-              {/* Diagnosis Main Card */}
-              <View style={styles.diagnosisCard}>
-                <Text style={styles.diagnosisLabel}>{tt('cropDoctorLikelyDiagnosis')}</Text>
-                <Text style={styles.diseaseTitle}>{scanResult.diseaseName || scanResult.disease}</Text>
-                <Text style={styles.cropFound}>
-                  {tt('cropDoctorIdentifiedIn')}: <Text style={styles.cropFoundBold}>{scanResult.crop}</Text>
-                </Text>
-
-                <View style={styles.confidenceRow}>
-                  <View style={styles.confidenceBox}>
-                    <Text style={styles.confidenceScore}>{scanResult.confidence || '94%'}</Text>
-                    <Text style={styles.confidenceScoreLabel}>{tt('cropDoctorConfidenceScore')}</Text>
-                  </View>
-                  <View style={styles.confidenceCheck}>
-                    <Text style={styles.checkIcon}>✓</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.summaryParagraph}>{scanResult.summary}</Text>
-              </View>
-
-              {/* Audio Listen CTA */}
-              <Pressable
-                style={({ pressed }) => [styles.audioListenBtn, pressed && { opacity: 0.85 }]}
-                onPress={handleListenTreatment}
-              >
-                <Text style={styles.audioListenIcon}>🔊</Text>
-                <Text style={styles.audioListenText}>{tt('cropDoctorListenTreatmentPlan')}</Text>
-              </Pressable>
-
-              {/* Community Alert Card */}
-              <View style={styles.commAlertCard}>
-                <Text style={styles.commAlertTitle}>🚨 {tt('cropDoctorCommunityAlertSent')}</Text>
-                <Text style={styles.commAlertText}>
-                  {scanResult.severity === 'High'
-                    ? tt('cropDoctorCommunityAlertHigh')
-                    : scanResult.severity === 'Moderate'
-                    ? tt('cropDoctorCommunityAlertModerate')
-                    : tt('cropDoctorCommunityAlertLow')}
-                </Text>
-              </View>
-
-              {/* Treatment Steps */}
-              <ResultSection
-                title={`🌿 ${tt('cropDoctorTreatmentSteps')}`}
-                items={scanResult.treatment}
-              />
-
-              {/* Prevention Advice */}
-              <ResultSection
-                title={`🛡️ ${tt('cropDoctorPreventionTips')}`}
-                items={scanResult.prevention}
-              />
-
-              {/* Alternative Predictions */}
-              <PredictionSection
-                predictions={scanResult.topPredictions}
-                title={tt('cropDoctorTopPredictions')}
-              />
-
-              {/* Safety Disclaimer */}
-              <View style={styles.disclaimerBox}>
-                <Text style={styles.disclaimerTitle}>⚠️ {tt('cropDoctorBeforeSpraying')}</Text>
-                <Text style={styles.disclaimerText}>{scanResult.disclaimer}</Text>
-              </View>
-
-              <Pressable style={styles.scanAgainBtn} onPress={handleReset}>
-                <Text style={styles.scanAgainText}>📸 {tt('cropDoctorScanAnother')}</Text>
-              </Pressable>
+        {!scanResult && (
+          <View style={styles.tipCard}>
+            <Text style={styles.tipHeading}>{tt('cropDoctorPhotoTips')}</Text>
+            <View style={styles.tipItem}>
+              <Text style={styles.tipBullet}>·</Text>
+              <Text style={styles.tipRow}>{tt('cropDoctorTipCaptureSingleLeaf')}</Text>
             </View>
-          )}
-        </ScrollView>
-      </ImageBackground>
+            <View style={styles.tipItem}>
+              <Text style={styles.tipBullet}>·</Text>
+              <Text style={styles.tipRow}>{tt('cropDoctorTipAvoidShadows')}</Text>
+            </View>
+            <View style={styles.tipItem}>
+              <Text style={styles.tipBullet}>·</Text>
+              <Text style={styles.tipRow}>{tt('cropDoctorTipIncludeDamage')}</Text>
+            </View>
+          </View>
+        )}
+
+        {capturedImage && scanResult && (
+          <View style={styles.reportWrap}>
+            {isOfflineMode && (
+              <View style={styles.offlineBox}>
+                <Text style={styles.offlineTitle}>{tt('offlineAnalysis')}</Text>
+                <Text style={styles.offlineHint}>{tt('offlineAnalysisHint')}</Text>
+                {offlineReason ? (
+                  <Text style={styles.offlineReason}>
+                    {tt('errorTitle')}: {offlineReason}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+
+            <View style={styles.diagnosisCard}>
+              <View style={styles.diagnosisTopRow}>
+                <Text style={styles.diagnosisLabel}>{tt('cropDoctorLikelyDiagnosis')}</Text>
+                <View style={[styles.severityBadge, { backgroundColor: severityStyle.bg }]}>
+                  <Text style={[styles.severityText, { color: severityStyle.color }]}>
+                    {scanResult.severity?.toUpperCase()} {tt('cropDoctorSeverity')}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.diseaseTitle}>
+                {scanResult.diseaseName || scanResult.disease}
+              </Text>
+              <Text style={styles.cropFound}>
+                {tt('cropDoctorIdentifiedIn')}:{' '}
+                <Text style={styles.cropFoundBold}>{scanResult.crop}</Text>
+              </Text>
+
+              <View style={styles.confidenceRow}>
+                <View>
+                  <Text style={styles.confidenceScoreLabel}>
+                    {tt('cropDoctorConfidenceScore')}
+                  </Text>
+                  <Text style={styles.confidenceScore}>
+                    {scanResult.confidence || '94%'}
+                  </Text>
+                </View>
+                <View style={styles.confidenceCheck}>
+                  <Text style={styles.checkIcon}>✓</Text>
+                </View>
+              </View>
+
+              <Text style={styles.summaryParagraph}>{scanResult.summary}</Text>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [styles.audioListenBtn, pressed && styles.pressed]}
+              onPress={handleListenTreatment}
+            >
+              <Text style={styles.audioListenText}>{tt('cropDoctorListenTreatmentPlan')}</Text>
+            </Pressable>
+
+            <View style={styles.commAlertCard}>
+              <Text style={styles.commAlertTitle}>{tt('cropDoctorCommunityAlertSent')}</Text>
+              <Text style={styles.commAlertText}>
+                {scanResult.severity === 'High'
+                  ? tt('cropDoctorCommunityAlertHigh')
+                  : scanResult.severity === 'Moderate'
+                  ? tt('cropDoctorCommunityAlertModerate')
+                  : tt('cropDoctorCommunityAlertLow')}
+              </Text>
+            </View>
+
+            <ResultSection
+              title={tt('cropDoctorTreatmentSteps')}
+              items={scanResult.treatment}
+            />
+
+            <ResultSection
+              title={tt('cropDoctorPreventionTips')}
+              items={scanResult.prevention}
+            />
+
+            <PredictionSection
+              predictions={scanResult.topPredictions}
+              title={tt('cropDoctorTopPredictions')}
+            />
+
+            <View style={styles.disclaimerBox}>
+              <Text style={styles.disclaimerTitle}>{tt('cropDoctorBeforeSpraying')}</Text>
+              <Text style={styles.disclaimerText}>{scanResult.disclaimer}</Text>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [styles.scanAgainBtn, pressed && styles.pressed]}
+              onPress={handleReset}
+            >
+              <Text style={styles.scanAgainText}>{tt('cropDoctorScanAnother')}</Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -539,231 +566,204 @@ export default function CropDoctorScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 44,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   header: {
+    marginBottom: 20,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    marginTop: 4,
+    marginBottom: 14,
   },
   backBtn: {
+    alignSelf: 'flex-start',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  headerCenter: {
-    alignItems: 'center',
+  headerActionBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
+  },
+  headerActionText: {
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
   },
   subtitle: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 2,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+    marginTop: 4,
   },
-  headerSpacer: {
-    width: 44,
-  },
-
-  // Scanner Viewfinder Card
-  scannerCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.xl,
+  captureCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 16,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  modeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+  },
+  modeBadgeOnline: {
+    backgroundColor: minimal.accentSoft,
+  },
+  modeBadgeOffline: {
+    backgroundColor: minimal.warningSoft,
+  },
+  modeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  modeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  offlineReadyText: {
+    fontSize: 12,
+    color: minimal.inkTertiary,
+    fontWeight: '500',
+  },
+  previewFrame: {
+    width: '100%',
+    height: 220,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surfaceMuted,
     overflow: 'hidden',
-    marginBottom: spacing.lg,
-    minHeight: 240,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  imagePreviewWrap: {
-    width: '100%',
-    height: 260,
-    position: 'relative',
+    marginBottom: 14,
   },
   previewImage: {
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
   },
-  emptyScanner: {
+  emptyPreview: {
     alignItems: 'center',
-    padding: spacing.xxl,
-    width: '100%',
+    paddingHorizontal: 24,
   },
-  emptyScannerIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-  },
-  emptyScannerGlyph: {
-    fontSize: 28,
-  },
-  emptyScannerTitle: {
+  emptyTitle: {
     fontSize: 16,
-    fontWeight: '800',
-    color: colors.ink,
-    marginBottom: 4,
-  },
-  emptyScannerHint: {
-    fontSize: 12,
-    color: colors.muted,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 6,
     textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: spacing.lg,
   },
-
-  // Precision Reticles
-  scannerReticleTL: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 24,
-    height: 24,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    borderColor: colors.emerald,
+  emptyHint: {
+    fontSize: 13,
+    color: minimal.inkSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
   },
-  scannerReticleTR: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 24,
-    height: 24,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-    borderColor: colors.emerald,
-  },
-  scannerReticleBL: {
-    position: 'absolute',
-    bottom: 14,
-    left: 14,
-    width: 24,
-    height: 24,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-    borderColor: colors.emerald,
-  },
-  scannerReticleBR: {
-    position: 'absolute',
-    bottom: 14,
-    right: 14,
-    width: 24,
-    height: 24,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-    borderColor: colors.emerald,
-  },
-
-  // Button Row
   buttonRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: spacing.md,
+    gap: 10,
+    marginBottom: 12,
   },
   captureBtn: {
     flex: 1,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    backgroundColor: minimal.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    borderRadius: radii.md,
+    borderColor: minimal.accent,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   captureBtnText: {
-    color: colors.emerald,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    color: minimal.accent,
+    fontSize: 14,
+    fontWeight: '700',
   },
   galleryBtn: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: radii.md,
+    borderColor: minimal.border,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   galleryBtnText: {
-    color: colors.inkSecondary,
-    fontSize: 13,
-    fontWeight: '700',
+    color: minimal.ink,
+    fontSize: 14,
+    fontWeight: '600',
   },
-
-  // Analyze Button
   analyzeBtn: {
-    backgroundColor: '#1b6334',
-    borderRadius: radii.full,
+    backgroundColor: minimal.accent,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.45)',
-    shadowColor: colors.emerald,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
   },
   btnDisabled: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    shadowOpacity: 0,
-    elevation: 0,
+    backgroundColor: minimal.disabledBg,
   },
   analyzeBtnText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: minimal.accentInk,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  analyzeBtnTextDisabled: {
+    color: minimal.disabledInk,
   },
   scanningRow: {
     flexDirection: 'row',
@@ -771,314 +771,289 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   scanningText: {
-    color: colors.ink,
+    color: minimal.accentInk,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  tipCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 16,
+  },
+  tipHeading: {
+    color: minimal.ink,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  tipItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 6,
+  },
+  tipBullet: {
+    color: minimal.inkTertiary,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
+  },
+  tipRow: {
+    flex: 1,
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  reportWrap: {
+    gap: 14,
+  },
+  offlineBox: {
+    backgroundColor: minimal.warningSoft,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 14,
+  },
+  offlineTitle: {
+    color: minimal.warning,
     fontSize: 14,
     fontWeight: '700',
   },
-  resetBtn: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    marginBottom: spacing.md,
-  },
-  resetBtnText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-
-  // Tips Card
-  tipCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.75)',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-  },
-  tipHeading: {
-    color: colors.ink,
-    fontSize: 14,
-    fontWeight: '800',
-    marginBottom: 8,
-  },
-  tipRow: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 4,
-  },
-
-  // Report Wrap
-  reportWrap: {
-    marginTop: spacing.md,
-  },
-  offlineBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  offlineIcon: {
-    fontSize: 20,
-  },
-  offlineContent: {
-    flex: 1,
-  },
-  offlineTitle: {
-    color: colors.gold,
-    fontSize: 13,
-    fontWeight: '800',
-  },
   offlineHint: {
-    color: colors.muted,
-    fontSize: 11,
-    marginTop: 2,
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    marginTop: 4,
+    lineHeight: 18,
   },
   offlineReason: {
-    color: colors.faint,
-    fontSize: 10,
-    marginTop: 2,
+    color: minimal.inkTertiary,
+    fontSize: 12,
+    marginTop: 4,
   },
-
-  // Severity Gauge
-  severityPillBanner: {
+  diagnosisCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 18,
+  },
+  diagnosisTopRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    alignSelf: 'flex-start',
-    marginBottom: spacing.md,
-  },
-  severityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  severityText: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-
-  // Diagnosis Main Card
-  diagnosisCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.9)',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    marginBottom: 8,
   },
   diagnosisLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.emerald,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.inkTertiary,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.7,
+  },
+  severityBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+  },
+  severityText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   diseaseTitle: {
     fontSize: 22,
-    fontWeight: '900',
-    color: '#ffffff',
+    fontWeight: '800',
+    color: minimal.ink,
     letterSpacing: -0.4,
-    marginTop: 4,
-    marginBottom: 2,
+    marginBottom: 4,
   },
   cropFound: {
-    fontSize: 13,
-    color: colors.muted,
+    fontSize: 14,
+    color: minimal.inkSecondary,
   },
   cropFoundBold: {
-    color: colors.inkSecondary,
+    color: minimal.ink,
     fontWeight: '700',
   },
   confidenceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     padding: 12,
-    marginVertical: spacing.md,
-  },
-  confidenceBox: {},
-  confidenceScore: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: colors.emerald,
+    marginVertical: 14,
   },
   confidenceScoreLabel: {
-    fontSize: 10,
-    color: colors.muted,
+    fontSize: 11,
+    color: minimal.inkSecondary,
     fontWeight: '600',
     textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  confidenceScore: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: minimal.accent,
+    marginTop: 2,
   },
   confidenceCheck: {
     width: 32,
     height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
   },
   checkIcon: {
-    color: colors.emerald,
-    fontSize: 14,
+    color: minimal.accent,
+    fontSize: 15,
     fontWeight: '800',
   },
   summaryParagraph: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 21,
   },
-
-  // Audio CTA
   audioListenBtn: {
-    flexDirection: 'row',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: minimal.border,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderRadius: radii.full,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-    marginBottom: spacing.md,
-  },
-  audioListenIcon: {
-    fontSize: 16,
   },
   audioListenText: {
-    color: colors.emerald,
-    fontSize: 13,
-    fontWeight: '800',
+    color: minimal.accent,
+    fontSize: 14,
+    fontWeight: '700',
   },
-
-  // Alert Card
   commAlertCard: {
-    backgroundColor: 'rgba(251, 191, 36, 0.1)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.warningSoft,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.25)',
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 14,
   },
   commAlertTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.gold,
+    fontSize: 14,
+    fontWeight: '700',
+    color: minimal.warning,
     marginBottom: 4,
   },
   commAlertText: {
-    fontSize: 12,
-    color: colors.inkSecondary,
-    lineHeight: 17,
+    fontSize: 13,
+    color: minimal.inkSecondary,
+    lineHeight: 19,
   },
-
-  // Result Section
   sectionCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: spacing.md,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 12,
   },
   listItemRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
     marginBottom: 8,
   },
   listBullet: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.emerald,
-    marginTop: 6,
+    backgroundColor: minimal.accent,
+    marginTop: 7,
   },
   listItemText: {
     flex: 1,
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
   },
-
-  // Prediction Rows
   predictionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: minimal.border,
+  },
+  predictionRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 0,
   },
   predictionLabel: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    fontWeight: '600',
+    fontSize: 14,
+    color: minimal.ink,
+    fontWeight: '500',
+    flex: 1,
+    marginRight: 8,
   },
   predictionBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.sm,
+    backgroundColor: minimal.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   predictionConfidence: {
-    fontSize: 11,
-    color: colors.emerald,
-    fontWeight: '800',
+    fontSize: 12,
+    color: minimal.accent,
+    fontWeight: '700',
   },
-
-  // Disclaimer
   disclaimerBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    borderColor: minimal.border,
+    padding: 14,
   },
   disclaimerTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.gold,
+    fontSize: 13,
+    fontWeight: '700',
+    color: minimal.warning,
     marginBottom: 4,
   },
   disclaimerText: {
-    fontSize: 11,
-    color: colors.muted,
-    lineHeight: 16,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    lineHeight: 18,
   },
-
-  // Scan Again
   scanAgainBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: radii.full,
-    paddingVertical: 14,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    paddingVertical: 15,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: minimal.border,
   },
   scanAgainText: {
-    color: colors.ink,
-    fontSize: 14,
-    fontWeight: '800',
+    color: minimal.ink,
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

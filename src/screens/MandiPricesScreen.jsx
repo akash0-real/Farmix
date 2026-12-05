@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Tts from 'react-native-tts';
 import {
   ActivityIndicator,
-  ImageBackground,
   Modal,
   Pressable,
   ScrollView,
@@ -15,12 +14,19 @@ import { getTtsCode } from '../languages/languageConfig';
 import { useUser } from '../context/UserContext';
 import { fetchMandiPrices } from '../services/mandiApi';
 import { translateMandiItems } from '../services/translationService';
-import { cacheMandiPrices, getCachedMandiPrices, formatTimeAgo } from '../services/offlineCache';
+import {
+  cacheMandiPrices,
+  getCachedMandiPrices,
+  formatTimeAgo,
+} from '../services/offlineCache';
 import { analyzePrices, formatPrice } from '../services/priceAnalysisService';
 import MandiPriceCard from '../components/MandiPriceCard';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
-const farmImage = require('../assests/images/field.jpg');
+const WARNING_INK = minimal.warning || '#9A6300';
+const WARNING_SOFT = minimal.warningSoft || '#FDF4E3';
+const INFO_INK = minimal.info || '#1D5B79';
+const INFO_SOFT = minimal.infoSoft || '#EBF3F7';
 
 export default function MandiPricesScreen({ selectedLanguage, onBack }) {
   const { user } = useUser();
@@ -122,124 +128,132 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header Row */}
-          <View style={styles.headerRow}>
-            <Pressable style={styles.backBtn} onPress={onBack}>
-              <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Unified Top Header */}
+        <View style={styles.headerRow}>
+          <Pressable
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            onPress={onBack}
+          >
+            <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
+              onPress={speakSummary}
+            >
+              <Text style={styles.headerActionText}>{t(selectedLanguage, 'mandiListen')}</Text>
             </Pressable>
-            <Pressable style={styles.listenBtn} onPress={speakSummary}>
-              <Text style={styles.listenText}>🔊 {t(selectedLanguage, 'mandiListen')}</Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerActionBtn,
+                styles.refreshHeaderBtn,
+                pressed && styles.pressed,
+              ]}
+              onPress={loadPrices}
+              disabled={loading}
+            >
+              <Text style={styles.refreshHeaderText}>
+                {loading ? t(selectedLanguage, 'mandiLoading') : t(selectedLanguage, 'mandiRefresh')}
+              </Text>
             </Pressable>
           </View>
+        </View>
 
-          <View style={styles.titleSection}>
-            <Text style={styles.title}>📈 {t(selectedLanguage, 'mandiPricesTitle')}</Text>
-            <Text style={styles.subtitle}>{t(selectedLanguage, 'liveMarketUpdates')}</Text>
+        <View style={styles.titleSection}>
+          <Text style={styles.title}>{t(selectedLanguage, 'mandiPricesTitle')}</Text>
+          <Text style={styles.subtitle}>{t(selectedLanguage, 'liveMarketUpdates')}</Text>
+        </View>
+
+        {/* Offline Status Strip */}
+        {isOffline && (
+          <View style={styles.offlineBanner}>
+            <View style={styles.offlineDot} />
+            <View style={styles.offlineInfo}>
+              <Text style={styles.offlineText}>{t(selectedLanguage, 'offlineMode')}</Text>
+              <Text style={styles.offlineSync}>
+                {t(selectedLanguage, 'lastSync')} · {formatTimeAgo(lastSync)}
+              </Text>
+            </View>
           </View>
+        )}
 
-          {/* Offline Banner */}
-          {isOffline && (
-            <View style={styles.offlineBanner}>
-              <Text style={styles.offlineIcon}>📴</Text>
-              <View style={styles.offlineInfo}>
-                <Text style={styles.offlineText}>{t(selectedLanguage, 'offlineMode')}</Text>
-                <Text style={styles.offlineSync}>
-                  {t(selectedLanguage, 'lastSync')}: {formatTimeAgo(lastSync)}
-                </Text>
+        {/* Location Strip */}
+        <View style={styles.locationStrip}>
+          <Text style={styles.locationStripText} numberOfLines={1}>
+            {t(selectedLanguage, 'mandiForLocation')}: {locationLabel}
+          </Text>
+        </View>
+
+        {/* Market Intelligence CTA Tiles (Sell vs Buy) */}
+        {prices.length > 0 && !loading && (
+          <View style={styles.analysisBtnsRow}>
+            <Pressable
+              style={({ pressed }) => [styles.analyzeCard, pressed && styles.pressedCard]}
+              onPress={() => handleAnalyze('sell')}
+            >
+              <View style={styles.sellBadge}>
+                <Text style={styles.sellBadgeText}>SELL</Text>
               </View>
-            </View>
-          )}
-
-          {/* Location & Refresh Strip */}
-          <View style={styles.chipsRow}>
-            <View style={styles.chip}>
-              <Text style={styles.chipText} numberOfLines={1}>
-                📍 {t(selectedLanguage, 'mandiForLocation')}: {locationLabel}
+              <Text style={styles.analyzeCardTitle}>{t(selectedLanguage, 'sellAnalysis')}</Text>
+              <Text style={styles.analyzeCardSubtitle}>
+                {t(selectedLanguage, 'sellAnalysisHint')}
               </Text>
-            </View>
-            <Pressable style={styles.refreshBtn} onPress={loadPrices} disabled={loading}>
-              <Text style={styles.refreshText}>
-                {loading ? t(selectedLanguage, 'mandiLoading') : `↻ ${t(selectedLanguage, 'mandiRefresh')}`}
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.analyzeCard, pressed && styles.pressedCard]}
+              onPress={() => handleAnalyze('buy')}
+            >
+              <View style={styles.buyBadge}>
+                <Text style={styles.buyBadgeText}>BUY</Text>
+              </View>
+              <Text style={styles.analyzeCardTitle}>{t(selectedLanguage, 'buyAnalysis')}</Text>
+              <Text style={styles.analyzeCardSubtitle}>
+                {t(selectedLanguage, 'buyAnalysisHint')}
               </Text>
             </Pressable>
           </View>
+        )}
 
-          {/* Market Intelligence CTA Tiles (Sell vs Buy) */}
-          {prices.length > 0 && !loading && (
-            <View style={styles.analysisBtnsRow}>
-              {/* Sell Analysis */}
-              <Pressable
-                style={({ pressed }) => [styles.analyzeCard, styles.sellCard, pressed && { opacity: 0.85 }]}
-                onPress={() => handleAnalyze('sell')}
-              >
-                <View style={styles.analyzeTop}>
-                  <Text style={styles.analyzeIcon}>💰</Text>
-                  <View style={styles.signalBadgeGreen}>
-                    <Text style={styles.signalBadgeText}>SELL STRATEGY</Text>
-                  </View>
-                </View>
-                <Text style={styles.analyzeCardTitle}>{t(selectedLanguage, 'sellAnalysis')}</Text>
-                <Text style={styles.analyzeCardSubtitle}>{t(selectedLanguage, 'sellAnalysisHint')}</Text>
-              </Pressable>
-
-              {/* Buy Analysis */}
-              <Pressable
-                style={({ pressed }) => [styles.analyzeCard, styles.buyCard, pressed && { opacity: 0.85 }]}
-                onPress={() => handleAnalyze('buy')}
-              >
-                <View style={styles.analyzeTop}>
-                  <Text style={styles.analyzeIcon}>🛒</Text>
-                  <View style={styles.signalBadgeBlue}>
-                    <Text style={styles.signalBadgeText}>INPUT SOURCING</Text>
-                  </View>
-                </View>
-                <Text style={styles.analyzeCardTitle}>{t(selectedLanguage, 'buyAnalysis')}</Text>
-                <Text style={styles.analyzeCardSubtitle}>{t(selectedLanguage, 'buyAnalysisHint')}</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {/* Loading / Error / Empty / Price List */}
-          {loading ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="large" color={colors.emerald} />
-              <Text style={styles.loadingText}>{t(selectedLanguage, 'mandiLoading')}</Text>
-            </View>
-          ) : error ? (
-            <View style={styles.errorCard}>
-              <Text style={styles.errorTitle}>{t(selectedLanguage, 'errorTitle')}</Text>
-              <Text style={styles.errorText}>{error}</Text>
-              <Pressable style={styles.retryBtn} onPress={loadPrices}>
-                <Text style={styles.retryText}>{t(selectedLanguage, 'mandiRetry')}</Text>
-              </Pressable>
-            </View>
-          ) : prices.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyText}>{t(selectedLanguage, 'mandiNoData')}</Text>
-            </View>
-          ) : (
-            <View style={styles.priceList}>
-              {prices.map((item, index) => (
-                <MandiPriceCard
-                  key={`${item.crop}-${item.market}-${index}`}
-                  item={item}
-                  selectedLanguage={selectedLanguage}
-                  t={t}
-                />
-              ))}
-            </View>
-          )}
-        </ScrollView>
-      </ImageBackground>
+        {/* Loading / Error / Empty / Price List */}
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="large" color={minimal.accent} />
+            <Text style={styles.loadingText}>{t(selectedLanguage, 'mandiLoading')}</Text>
+          </View>
+        ) : error ? (
+          <View style={styles.errorCard}>
+            <Text style={styles.errorTitle}>{t(selectedLanguage, 'errorTitle')}</Text>
+            <Text style={styles.errorText}>{error}</Text>
+            <Pressable
+              style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+              onPress={loadPrices}
+            >
+              <Text style={styles.retryText}>{t(selectedLanguage, 'mandiRetry')}</Text>
+            </Pressable>
+          </View>
+        ) : prices.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyText}>{t(selectedLanguage, 'mandiNoData')}</Text>
+          </View>
+        ) : (
+          <View style={styles.priceList}>
+            {prices.map((item, index) => (
+              <MandiPriceCard
+                key={`${item.crop}-${item.market}-${index}`}
+                item={item}
+                selectedLanguage={selectedLanguage}
+                t={t}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
 
       {/* Price Intelligence Modal */}
       <Modal
@@ -251,30 +265,39 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={styles.modalTitleWrap}>
                 <Text style={styles.modalTitle}>
-                  {analysisMode === 'buy' ? '🛒' : '💰'} {t(selectedLanguage, analysisMode === 'buy' ? 'buyAnalysis' : 'sellAnalysis')}
+                  {t(selectedLanguage, analysisMode === 'buy' ? 'buyAnalysis' : 'sellAnalysis')}
                 </Text>
                 <Text style={styles.modalSubHeader}>
-                  {analysisMode === 'buy' ? t(selectedLanguage, 'buyModeDesc') : t(selectedLanguage, 'sellModeDesc')}
+                  {analysisMode === 'buy'
+                    ? t(selectedLanguage, 'buyModeDesc')
+                    : t(selectedLanguage, 'sellModeDesc')}
                 </Text>
               </View>
-              <Pressable style={styles.modalClose} onPress={() => setShowAnalysis(false)}>
-                <Text style={styles.modalCloseText}>✕</Text>
+              <Pressable
+                style={({ pressed }) => [styles.modalClose, pressed && styles.pressed]}
+                onPress={() => setShowAnalysis(false)}
+              >
+                <Text style={styles.modalCloseText}>×</Text>
               </Pressable>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {analyzingPrices ? (
                 <View style={styles.analysisLoading}>
-                  <ActivityIndicator size="large" color={colors.emerald} />
-                  <Text style={styles.analysisLoadingText}>{t(selectedLanguage, 'analyzingPrices')}</Text>
+                  <ActivityIndicator size="large" color={minimal.accent} />
+                  <Text style={styles.analysisLoadingText}>
+                    {t(selectedLanguage, 'analyzingPrices')}
+                  </Text>
                 </View>
               ) : analysis ? (
                 <>
                   {/* Summary Card */}
                   <View style={styles.analysisCard}>
-                    <Text style={styles.analysisCardTitle}>📋 {t(selectedLanguage, 'analysisSummary')}</Text>
+                    <Text style={styles.analysisCardTitle}>
+                      {t(selectedLanguage, 'analysisSummary')}
+                    </Text>
                     <Text style={styles.analysisCardText}>{analysis.summary}</Text>
                   </View>
 
@@ -283,18 +306,31 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                     <View
                       style={[
                         styles.analysisCard,
-                        analysisMode === 'buy' ? styles.cheapestMarketCard : styles.bestMarketCard,
+                        analysisMode === 'buy'
+                          ? styles.cheapestMarketCard
+                          : styles.bestMarketCard,
                       ]}
                     >
-                      <Text style={styles.bestMarketLabel}>
-                        {analysisMode === 'buy' ? '💸' : '🏆'} {t(selectedLanguage, analysisMode === 'buy' ? 'cheapestMarket' : 'bestMarket')}
+                      <Text
+                        style={[
+                          styles.bestMarketLabel,
+                          analysisMode === 'buy' && styles.cheapestMarketLabel,
+                        ]}
+                      >
+                        {t(
+                          selectedLanguage,
+                          analysisMode === 'buy' ? 'cheapestMarket' : 'bestMarket',
+                        )}
                       </Text>
                       <Text style={styles.bestMarketName}>{analysis.bestMarket.market}</Text>
-                      <Text style={styles.bestMarketPrice}>{formatPrice(analysis.bestMarket.price)}</Text>
+                      <Text style={styles.bestMarketPrice}>
+                        {formatPrice(analysis.bestMarket.price)}
+                      </Text>
                       <Text style={styles.bestMarketCrop}>{analysis.bestMarket.crop}</Text>
                       {analysisMode === 'buy' && analysis.worstMarket && (
                         <Text style={styles.savingsText}>
-                          💰 {t(selectedLanguage, 'savingsVs')} {analysis.worstMarket.market}: ₹{analysis.worstMarket.price - analysis.bestMarket.price}
+                          {t(selectedLanguage, 'savingsVs')} {analysis.worstMarket.market}: ₹
+                          {analysis.worstMarket.price - analysis.bestMarket.price}
                         </Text>
                       )}
                     </View>
@@ -304,28 +340,40 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                   {analysis.priceRange && (
                     <View style={styles.priceRangeRow}>
                       <View style={styles.priceRangeBox}>
-                        <Text style={styles.priceRangeLabel}>{t(selectedLanguage, 'minPrice')}</Text>
-                        <Text style={styles.priceRangeValue}>{formatPrice(analysis.priceRange.min)}</Text>
+                        <Text style={styles.priceRangeLabel}>
+                          {t(selectedLanguage, 'minPrice')}
+                        </Text>
+                        <Text style={styles.priceRangeValue}>
+                          {formatPrice(analysis.priceRange.min)}
+                        </Text>
                       </View>
                       <View style={styles.priceRangeDivider} />
                       <View style={styles.priceRangeBox}>
-                        <Text style={styles.priceRangeLabel}>{t(selectedLanguage, 'avgPrice')}</Text>
+                        <Text style={styles.priceRangeLabel}>
+                          {t(selectedLanguage, 'avgPrice')}
+                        </Text>
                         <Text style={[styles.priceRangeValue, styles.avgPriceValue]}>
                           {formatPrice(analysis.avgPrice)}
                         </Text>
                       </View>
                       <View style={styles.priceRangeDivider} />
                       <View style={styles.priceRangeBox}>
-                        <Text style={styles.priceRangeLabel}>{t(selectedLanguage, 'maxPrice')}</Text>
-                        <Text style={styles.priceRangeValue}>{formatPrice(analysis.priceRange.max)}</Text>
+                        <Text style={styles.priceRangeLabel}>
+                          {t(selectedLanguage, 'maxPrice')}
+                        </Text>
+                        <Text style={styles.priceRangeValue}>
+                          {formatPrice(analysis.priceRange.max)}
+                        </Text>
                       </View>
                     </View>
                   )}
 
-                  {/* AI Recommendation */}
+                  {/* Recommendation */}
                   {analysis.recommendation && (
                     <View style={[styles.analysisCard, styles.recommendationCard]}>
-                      <Text style={styles.recommendationLabel}>💡 {t(selectedLanguage, 'recommendation')}</Text>
+                      <Text style={styles.recommendationLabel}>
+                        {t(selectedLanguage, 'recommendation')}
+                      </Text>
                       <Text style={styles.recommendationText}>{analysis.recommendation}</Text>
                     </View>
                   )}
@@ -334,15 +382,28 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                   {(analysis.sellSignal || analysis.buySignal) && (
                     <View
                       style={[
-                        styles.sellSignalCard,
-                        (analysis.sellSignal === 'SELL_NOW' || analysis.buySignal === 'BUY_NOW') && styles.sellSignalGreen,
-                        (analysis.sellSignal === 'HOLD' || analysis.buySignal === 'HOLD') && styles.sellSignalYellow,
-                        (analysis.sellSignal === 'WAIT' || analysis.buySignal === 'WAIT') && styles.sellSignalRed,
+                        styles.signalCard,
+                        (analysis.sellSignal === 'SELL_NOW' ||
+                          analysis.buySignal === 'BUY_NOW') &&
+                          styles.signalGreen,
+                        (analysis.sellSignal === 'HOLD' || analysis.buySignal === 'HOLD') &&
+                          styles.signalYellow,
+                        (analysis.sellSignal === 'WAIT' || analysis.buySignal === 'WAIT') &&
+                          styles.signalRed,
                       ]}
                     >
-                      <Text style={styles.sellSignalText}>
-                        {(analysis.sellSignal === 'SELL_NOW' || analysis.buySignal === 'BUY_NOW') ? '✅ ' :
-                         (analysis.sellSignal === 'HOLD' || analysis.buySignal === 'HOLD') ? '⏸️ ' : '⏳ '}
+                      <Text
+                        style={[
+                          styles.signalText,
+                          (analysis.sellSignal === 'SELL_NOW' ||
+                            analysis.buySignal === 'BUY_NOW') &&
+                            styles.signalTextGreen,
+                          (analysis.sellSignal === 'HOLD' || analysis.buySignal === 'HOLD') &&
+                            styles.signalTextYellow,
+                          (analysis.sellSignal === 'WAIT' || analysis.buySignal === 'WAIT') &&
+                            styles.signalTextRed,
+                        ]}
+                      >
                         {(analysis.sellSignal || analysis.buySignal || '').replace('_', ' ')}
                       </Text>
                     </View>
@@ -351,9 +412,14 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                   {/* Ranked Markets Table */}
                   {analysis.rankedMarkets && analysis.rankedMarkets.length > 0 && (
                     <View style={styles.analysisCard}>
-                      <Text style={styles.analysisCardTitle}>📊 {t(selectedLanguage, 'marketRanking')}</Text>
+                      <Text style={styles.analysisCardTitle}>
+                        {t(selectedLanguage, 'marketRanking')}
+                      </Text>
                       <Text style={styles.rankingSubtitle}>
-                        {t(selectedLanguage, analysisMode === 'buy' ? 'lowestToHighest' : 'highestToLowest')}
+                        {t(
+                          selectedLanguage,
+                          analysisMode === 'buy' ? 'lowestToHighest' : 'highestToLowest',
+                        )}
                       </Text>
                       {analysis.rankedMarkets.map((market, idx) => (
                         <View
@@ -361,11 +427,12 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                           style={[
                             styles.rankedMarketRow,
                             idx === 0 && styles.topRankedMarket,
+                            idx === analysis.rankedMarkets.length - 1 && styles.lastRankedRow,
                           ]}
                         >
                           <View style={styles.rankBadge}>
-                            <Text style={styles.rankNumber}>
-                              {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                            <Text style={[styles.rankNumber, idx === 0 && styles.topRankNumber]}>
+                              #{idx + 1}
                             </Text>
                           </View>
                           <View style={styles.rankedMarketInfo}>
@@ -383,9 +450,13 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
                   {/* Tips */}
                   {analysis.tips && analysis.tips.length > 0 && (
                     <View style={styles.analysisCard}>
-                      <Text style={styles.analysisCardTitle}>💬 {t(selectedLanguage, 'priceTips')}</Text>
+                      <Text style={styles.analysisCardTitle}>
+                        {t(selectedLanguage, 'priceTips')}
+                      </Text>
                       {analysis.tips.map((tip, idx) => (
-                        <Text key={idx} style={styles.tipItem}>• {tip}</Text>
+                        <Text key={idx} style={styles.tipItem}>
+                          · {tip}
+                        </Text>
                       ))}
                     </View>
                   )}
@@ -404,507 +475,554 @@ export default function MandiPricesScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 48,
   },
+  pressed: {
+    opacity: 0.72,
+  },
+  pressedCard: {
+    opacity: 0.88,
+  },
+
+  // Unified Header
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   backBtn: {
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
+    fontWeight: '600',
+    color: minimal.ink,
   },
-  listenBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
-  },
-  listenText: {
-    color: colors.emerald,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  titleSection: {
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    marginTop: 3,
-    fontSize: 13,
-    color: colors.muted,
-  },
-  chipsRow: {
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: spacing.lg,
+    gap: 8,
   },
-  chip: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: radii.md,
-    paddingVertical: 9,
+  headerActionBtn: {
+    paddingVertical: 8,
     paddingHorizontal: 12,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
   },
-  chipText: {
-    color: colors.inkSecondary,
-    fontSize: 12,
+  headerActionText: {
+    color: minimal.ink,
+    fontSize: 13,
     fontWeight: '600',
   },
-  refreshBtn: {
-    backgroundColor: '#1b6334',
-    borderRadius: radii.md,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
+  refreshHeaderBtn: {
+    backgroundColor: minimal.accent,
+    borderColor: minimal.accent,
   },
-  refreshText: {
-    color: '#ffffff',
-    fontSize: 12,
+  refreshHeaderText: {
+    color: minimal.accentInk,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  titleSection: {
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 26,
     fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
+    lineHeight: 32,
   },
+  subtitle: {
+    marginTop: 4,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+  },
+
+  // Status Strips
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderRadius: radii.md,
+    backgroundColor: WARNING_SOFT,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderColor: WARNING_INK,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 12,
     gap: 10,
   },
-  offlineIcon: {
-    fontSize: 20,
+  offlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderCurve: 'continuous',
+    backgroundColor: WARNING_INK,
   },
   offlineInfo: {
     flex: 1,
   },
   offlineText: {
-    color: colors.gold,
+    color: WARNING_INK,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   offlineSync: {
-    color: colors.muted,
-    fontSize: 11,
+    color: minimal.inkSecondary,
+    fontSize: 12,
     marginTop: 2,
   },
+  locationStrip: {
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    marginBottom: 16,
+  },
+  locationStripText: {
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
 
-  // Analysis Cards Row
+  // Analysis CTA Tiles
   analysisBtnsRow: {
     flexDirection: 'row',
     gap: 12,
-    marginBottom: spacing.lg,
+    marginBottom: 18,
   },
   analyzeCard: {
     flex: 1,
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    padding: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
   },
-  sellCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.88)',
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+  sellBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: minimal.accentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    marginBottom: 10,
   },
-  buyCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.88)',
-    borderColor: 'rgba(56, 189, 248, 0.3)',
-  },
-  analyzeTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  analyzeIcon: {
-    fontSize: 20,
-  },
-  signalBadgeGreen: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.sm,
-  },
-  signalBadgeBlue: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.sm,
-  },
-  signalBadgeText: {
-    fontSize: 8,
+  sellBadgeText: {
+    fontSize: 11,
     fontWeight: '800',
-    color: colors.inkSecondary,
-    letterSpacing: 0.5,
+    color: minimal.accent,
+    letterSpacing: 0.6,
+  },
+  buyBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: INFO_SOFT,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    marginBottom: 10,
+  },
+  buyBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: INFO_INK,
+    letterSpacing: 0.6,
   },
   analyzeCardTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+    color: minimal.ink,
   },
   analyzeCardSubtitle: {
-    fontSize: 10,
-    color: colors.muted,
-    marginTop: 2,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    marginTop: 4,
+    lineHeight: 16,
   },
 
   // Loading & State Wrappers
   loadingWrap: {
-    marginTop: 40,
+    marginTop: 48,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   loadingText: {
-    color: colors.muted,
-    fontSize: 13,
+    color: minimal.inkSecondary,
+    fontSize: 14,
     fontWeight: '600',
   },
   errorCard: {
-    backgroundColor: 'rgba(248, 113, 113, 0.12)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.dangerSoft,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.35)',
-    padding: spacing.lg,
-    marginTop: 10,
+    borderColor: minimal.danger,
+    padding: 18,
+    marginTop: 8,
   },
   errorTitle: {
-    color: colors.coral,
+    color: minimal.danger,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 4,
   },
   errorText: {
-    color: colors.inkSecondary,
+    color: minimal.ink,
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   retryBtn: {
-    marginTop: 12,
+    marginTop: 14,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingVertical: 8,
+    backgroundColor: minimal.ink,
+    paddingVertical: 9,
     paddingHorizontal: 14,
-    borderRadius: radii.md,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   retryText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '800',
+    color: minimal.accentInk,
+    fontSize: 13,
+    fontWeight: '700',
   },
   emptyCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.xl,
+    borderColor: minimal.border,
+    padding: 24,
     alignItems: 'center',
   },
   emptyText: {
-    color: colors.muted,
-    fontSize: 13,
+    color: minimal.inkSecondary,
+    fontSize: 14,
   },
   priceList: {
     gap: 4,
   },
 
-  // Modal
+  // Modal Sheet
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: 'rgba(20, 24, 21, 0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#0c1a11',
-    borderTopLeftRadius: radii.xl + 6,
-    borderTopRightRadius: radii.xl + 6,
+    backgroundColor: minimal.surface,
+    borderTopLeftRadius: minimal.radii.sheet,
+    borderTopRightRadius: minimal.radii.sheet,
+    borderCurve: 'continuous',
     maxHeight: '88%',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    padding: spacing.xl,
+    borderTopWidth: 1,
+    borderColor: minimal.border,
+    padding: 20,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: spacing.lg,
+    marginBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    paddingBottom: spacing.md,
+    borderBottomColor: minimal.border,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  modalTitleWrap: {
+    flex: 1,
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.4,
   },
   modalSubHeader: {
-    fontSize: 12,
-    color: colors.muted,
+    fontSize: 13,
+    color: minimal.inkSecondary,
     marginTop: 3,
+    lineHeight: 18,
   },
   modalClose: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    width: 34,
+    height: 34,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surfaceMuted,
+    borderWidth: 1,
+    borderColor: minimal.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCloseText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
+    color: minimal.ink,
+    fontSize: 18,
+    fontWeight: '600',
+    lineHeight: 20,
   },
   modalScroll: {
-    marginBottom: spacing.lg,
+    marginBottom: 12,
   },
   analysisLoading: {
-    paddingVertical: 50,
+    paddingVertical: 48,
     alignItems: 'center',
     gap: 12,
   },
   analysisLoadingText: {
-    color: colors.muted,
-    fontSize: 13,
+    color: minimal.inkSecondary,
+    fontSize: 14,
   },
   analysisCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 12,
   },
   analysisCardTitle: {
     fontSize: 14,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontWeight: '700',
+    color: minimal.ink,
     marginBottom: 6,
   },
   analysisCardText: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
   },
   bestMarketCard: {
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    borderColor: minimal.accent,
+    backgroundColor: minimal.accentSoft,
   },
   cheapestMarketCard: {
-    borderColor: 'rgba(56, 189, 248, 0.35)',
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+    borderColor: INFO_INK,
+    backgroundColor: INFO_SOFT,
   },
   bestMarketLabel: {
     fontSize: 11,
-    fontWeight: '800',
-    color: colors.emerald,
+    fontWeight: '700',
+    color: minimal.accent,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
+  cheapestMarketLabel: {
+    color: INFO_INK,
+  },
   bestMarketName: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#ffffff',
-    marginTop: 3,
+    fontWeight: '800',
+    color: minimal.ink,
+    marginTop: 4,
   },
   bestMarketPrice: {
     fontSize: 22,
-    fontWeight: '900',
-    color: colors.gold,
+    fontWeight: '800',
+    color: minimal.ink,
     marginTop: 2,
+    letterSpacing: -0.4,
   },
   bestMarketCrop: {
-    fontSize: 12,
-    color: colors.muted,
+    fontSize: 13,
+    color: minimal.inkSecondary,
     marginTop: 2,
   },
   savingsText: {
-    fontSize: 12,
-    color: colors.emerald,
+    fontSize: 13,
+    color: INFO_INK,
     fontWeight: '700',
-    marginTop: 6,
+    marginTop: 8,
   },
 
   // Price Range Meter
   priceRangeRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: radii.md,
-    padding: 12,
-    marginBottom: spacing.md,
+    alignItems: 'center',
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    marginBottom: 12,
   },
   priceRangeBox: {
     flex: 1,
     alignItems: 'center',
   },
   priceRangeLabel: {
-    fontSize: 10,
-    color: colors.faint,
+    fontSize: 11,
+    color: minimal.inkTertiary,
     fontWeight: '700',
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   priceRangeValue: {
     fontSize: 14,
     fontWeight: '800',
-    color: colors.inkSecondary,
+    color: minimal.ink,
     marginTop: 3,
   },
   avgPriceValue: {
-    color: colors.gold,
+    color: minimal.accent,
   },
   priceRangeDivider: {
     width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    height: 26,
+    backgroundColor: minimal.border,
   },
 
   // Recommendation Card
   recommendationCard: {
-    borderColor: 'rgba(251, 191, 36, 0.3)',
-    backgroundColor: 'rgba(251, 191, 36, 0.08)',
+    borderColor: WARNING_INK,
+    backgroundColor: WARNING_SOFT,
   },
   recommendationLabel: {
     fontSize: 11,
-    fontWeight: '800',
-    color: colors.gold,
+    fontWeight: '700',
+    color: WARNING_INK,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 4,
   },
   recommendationText: {
-    fontSize: 13,
-    color: colors.ink,
-    lineHeight: 18,
+    fontSize: 14,
+    color: minimal.ink,
+    lineHeight: 20,
   },
 
   // Signal Card
-  sellSignalCard: {
-    padding: 12,
-    borderRadius: radii.md,
+  signalCard: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 12,
     borderWidth: 1,
   },
-  sellSignalGreen: {
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+  signalGreen: {
+    backgroundColor: minimal.accentSoft,
+    borderColor: minimal.accent,
   },
-  sellSignalYellow: {
-    backgroundColor: 'rgba(251, 191, 36, 0.15)',
-    borderColor: 'rgba(251, 191, 36, 0.4)',
+  signalYellow: {
+    backgroundColor: WARNING_SOFT,
+    borderColor: WARNING_INK,
   },
-  sellSignalRed: {
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
-    borderColor: 'rgba(248, 113, 113, 0.4)',
+  signalRed: {
+    backgroundColor: minimal.dangerSoft,
+    borderColor: minimal.danger,
   },
-  sellSignalText: {
+  signalText: {
     fontSize: 13,
-    fontWeight: '900',
-    color: '#ffffff',
+    fontWeight: '800',
     letterSpacing: 0.8,
+  },
+  signalTextGreen: {
+    color: minimal.accent,
+  },
+  signalTextYellow: {
+    color: WARNING_INK,
+  },
+  signalTextRed: {
+    color: minimal.danger,
   },
 
   // Ranked Markets
   rankingSubtitle: {
-    fontSize: 11,
-    color: colors.muted,
-    marginBottom: 8,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    marginBottom: 10,
   },
   rankedMarketRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: minimal.border,
+  },
+  lastRankedRow: {
+    borderBottomWidth: 0,
   },
   topRankedMarket: {
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
-    borderRadius: radii.sm,
-    paddingHorizontal: 6,
+    backgroundColor: minimal.accentSoft,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    borderBottomWidth: 0,
+    marginBottom: 4,
   },
   rankBadge: {
-    width: 28,
+    width: 32,
   },
   rankNumber: {
-    fontSize: 14,
+    fontSize: 13,
+    fontWeight: '700',
+    color: minimal.inkSecondary,
+  },
+  topRankNumber: {
+    color: minimal.accent,
+    fontWeight: '800',
   },
   rankedMarketInfo: {
     flex: 1,
   },
   rankedMarketName: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.ink,
+    color: minimal.ink,
   },
   rankedMarketCrop: {
-    fontSize: 11,
-    color: colors.muted,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    marginTop: 1,
   },
   rankedMarketPrice: {
     fontSize: 14,
     fontWeight: '800',
-    color: colors.inkSecondary,
+    color: minimal.ink,
   },
   topPrice: {
-    color: colors.gold,
+    color: minimal.accent,
   },
   tipItem: {
-    fontSize: 12,
-    color: colors.inkSecondary,
-    lineHeight: 18,
+    fontSize: 13,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
     marginBottom: 4,
   },
   analysisError: {
-    color: colors.coral,
-    fontSize: 13,
+    color: minimal.danger,
+    fontSize: 14,
     textAlign: 'center',
-    paddingVertical: 20,
+    paddingVertical: 24,
   },
 });

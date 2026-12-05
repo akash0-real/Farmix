@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,9 +13,10 @@ import {
   estimateEarnings,
   getNearbyBuyers,
 } from '../services/buyerService';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
-const farmImage = require('../assests/images/field.jpg');
+const WARNING_INK = minimal.warning || '#9A6300';
+const WARNING_SOFT = minimal.warningSoft || '#FDF4E3';
 
 export default function BuyerConnectScreen({ selectedLanguage, onBack }) {
   const { user } = useUser();
@@ -55,158 +55,212 @@ export default function BuyerConnectScreen({ selectedLanguage, onBack }) {
         }).net;
         return bNet - aNet;
       })[0] || null,
-    [buyers, quantity]
+    [buyers, quantity],
   );
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Unified Top Header */}
+        <View style={styles.headerRow}>
+          <Pressable
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            onPress={onBack}
+          >
+            <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+          </Pressable>
+        </View>
 
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.headerRow}>
-            <Pressable style={styles.backBtn} onPress={onBack}>
-              <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
-            </Pressable>
+        <View style={styles.titleSection}>
+          <Text style={styles.title}>{t(selectedLanguage, 'sellerConnection')}</Text>
+          <Text style={styles.subtitle}>
+            {t(selectedLanguage, 'sellerConnectionSubtitle')}
+          </Text>
+        </View>
+
+        {/* Transparent Profit Calculator */}
+        <View style={styles.calcCard}>
+          <View style={styles.calcHeader}>
+            <Text style={styles.cardTitle}>
+              {t(selectedLanguage, 'transparentEarnings')}
+            </Text>
+            <View style={styles.cropBadge}>
+              <Text style={styles.cropBadgeText}>
+                {user.crops?.[0] || 'Produce'}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.titleSection}>
-            <Text style={styles.title}>🛒 {t(selectedLanguage, 'sellerConnection')}</Text>
-            <Text style={styles.subtitle}>{t(selectedLanguage, 'sellerConnectionSubtitle')}</Text>
+          <View style={styles.inputWrap}>
+            <Text style={styles.inputPrefix}>QUANTITY (QUINTAL)</Text>
+            <TextInput
+              style={styles.input}
+              keyboardType="decimal-pad"
+              value={quantity}
+              onChangeText={setQuantity}
+              placeholder={t(selectedLanguage, 'quantityPlaceholder')}
+              placeholderTextColor={minimal.inkTertiary}
+            />
           </View>
 
-          {/* Transparent Profit Calculator */}
-          <View style={styles.calcCard}>
-            <View style={styles.calcHeader}>
-              <Text style={styles.cardTitle}>📊 {t(selectedLanguage, 'transparentEarnings')}</Text>
-              <View style={styles.cropBadge}>
-                <Text style={styles.cropBadgeText}>{user.crops?.[0] || 'Produce'}</Text>
+          {selectedBuyer ? (
+            <View style={styles.calcMetricsBox}>
+              <View style={styles.calcLineRow}>
+                <Text style={styles.calcLineLabel}>
+                  {t(selectedLanguage, 'selectedBuyer')}
+                </Text>
+                <Text style={styles.calcLineValue}>{selectedBuyer.name}</Text>
               </View>
-            </View>
 
-            <View style={styles.inputWrap}>
-              <Text style={styles.inputPrefix}>QUANTITY (QUINTAL)</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="decimal-pad"
-                value={quantity}
-                onChangeText={setQuantity}
-                placeholder={t(selectedLanguage, 'quantityPlaceholder')}
-                placeholderTextColor={colors.faint}
-              />
-            </View>
-
-            {selectedBuyer ? (
-              <View style={styles.calcMetricsBox}>
-                <View style={styles.calcLineRow}>
-                  <Text style={styles.calcLineLabel}>{t(selectedLanguage, 'selectedBuyer')}</Text>
-                  <Text style={styles.calcLineValue}>{selectedBuyer.name}</Text>
-                </View>
-
-                <View style={styles.calcLineRow}>
-                  <Text style={styles.calcLineLabel}>{t(selectedLanguage, 'grossEarning')}</Text>
-                  <Text style={styles.calcLineValue}>₹{earnings.gross.toLocaleString()}</Text>
-                </View>
-
-                <View style={styles.calcLineRow}>
-                  <Text style={styles.calcLineLabel}>{t(selectedLanguage, 'transportCost')}</Text>
-                  <Text style={[styles.calcLineValue, { color: colors.coral }]}>
-                    - ₹{earnings.transport.toLocaleString()}
-                  </Text>
-                </View>
-
-                <View style={styles.divider} />
-
-                <View style={styles.netProfitRow}>
-                  <View>
-                    <Text style={styles.netProfitLabel}>FINAL NET IN-HAND</Text>
-                    <Text style={styles.netEarningValue}>₹{earnings.net.toLocaleString()}</Text>
-                  </View>
-                  <View style={styles.verifiedDealBadge}>
-                    <Text style={styles.verifiedDealText}>PROFIT OPTIMIZED</Text>
-                  </View>
-                </View>
-              </View>
-            ) : null}
-
-            {bestBuyer && selectedBuyer && bestBuyer.id !== selectedBuyer.id ? (
-              <View style={styles.recommendationBox}>
-                <Text style={styles.tipText}>
-                  💡 {t(selectedLanguage, 'bestBuyerHint', { buyer: bestBuyer.name })}
+              <View style={styles.calcLineRow}>
+                <Text style={styles.calcLineLabel}>
+                  {t(selectedLanguage, 'grossEarning')}
+                </Text>
+                <Text style={styles.calcLineValue}>
+                  ₹{earnings.gross.toLocaleString()}
                 </Text>
               </View>
-            ) : null}
-          </View>
 
-          <Text style={styles.sectionTitle}>{t(selectedLanguage, 'nearbyBuyers')}</Text>
+              <View style={styles.calcLineRow}>
+                <Text style={styles.calcLineLabel}>
+                  {t(selectedLanguage, 'transportCost')}
+                </Text>
+                <Text style={[styles.calcLineValue, styles.transportCostValue]}>
+                  - ₹{earnings.transport.toLocaleString()}
+                </Text>
+              </View>
 
-          {/* Buyer Cards */}
-          {buyers.map((buyer, idx) => {
-            const active = (selectedBuyer?.id || buyers[0]?.id) === buyer.id;
-            const localEarnings = estimateEarnings({
-              quantityQuintal: quantity,
-              pricePerQuintal: buyer.pricePerQuintal,
-              distanceKm: buyer.distanceKm,
-              transportCostPerKm: buyer.transportCostPerKm,
-            });
+              <View style={styles.divider} />
 
-            return (
-              <Pressable
-                key={buyer.id}
-                style={({ pressed }) => [
-                  styles.buyerCard,
-                  active && styles.buyerCardActive,
-                  pressed && { opacity: 0.9 },
-                ]}
-                onPress={() => setSelectedBuyerId(buyer.id)}
-              >
-                <View style={styles.buyerTopRow}>
-                  <View style={styles.buyerNameWrap}>
-                    <Text style={styles.buyerName}>
-                      {idx === 0 ? '🏆 ' : '📍 '}
-                      {buyer.name}
+              <View style={styles.netProfitRow}>
+                <View>
+                  <Text style={styles.netProfitLabel}>
+                    {t(selectedLanguage, 'netEarning')}
+                  </Text>
+                  <Text style={styles.netEarningValue}>
+                    ₹{earnings.net.toLocaleString()}
+                  </Text>
+                </View>
+                {bestBuyer && bestBuyer.id === selectedBuyer.id && (
+                  <View style={styles.verifiedDealBadge}>
+                    <Text style={styles.verifiedDealText}>✓ BEST NET</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          ) : null}
+
+          {bestBuyer && selectedBuyer && bestBuyer.id !== selectedBuyer.id ? (
+            <View style={styles.recommendationBox}>
+              <Text style={styles.tipText}>
+                {t(selectedLanguage, 'bestBuyerHint', { buyer: bestBuyer.name })}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Text style={styles.sectionTitle}>
+          {t(selectedLanguage, 'nearbyBuyers')}
+        </Text>
+
+        {/* Buyer Cards */}
+        {buyers.map((buyer) => {
+          const active = (selectedBuyer?.id || buyers[0]?.id) === buyer.id;
+          const localEarnings = estimateEarnings({
+            quantityQuintal: quantity,
+            pricePerQuintal: buyer.pricePerQuintal,
+            distanceKm: buyer.distanceKm,
+            transportCostPerKm: buyer.transportCostPerKm,
+          });
+
+          return (
+            <Pressable
+              key={buyer.id}
+              style={({ pressed }) => [
+                styles.buyerCard,
+                active && styles.buyerCardActive,
+                pressed && styles.pressedCard,
+              ]}
+              onPress={() => setSelectedBuyerId(buyer.id)}
+            >
+              <View style={styles.buyerTopRow}>
+                <View style={styles.buyerNameWrap}>
+                  <View style={styles.buyerNameLine}>
+                    <Text style={styles.buyerName}>{buyer.name}</Text>
+                    {active && (
+                      <View style={styles.activeCheckBadge}>
+                        <Text style={styles.activeCheckText}>✓</Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.trustBadgeRow}>
+                    <Text style={styles.ratingBadge}>
+                      {t(selectedLanguage, 'rating')} {buyer.rating}
                     </Text>
-                    <View style={styles.trustBadgeRow}>
-                      <Text style={styles.ratingBadge}>★ {buyer.rating}</Text>
-                      <Text style={styles.dealCount}>
-                        {buyer.successfulPurchases} {t(selectedLanguage, 'successfulDeals')}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.pricePill}>
-                    <Text style={styles.priceNumber}>₹{buyer.pricePerQuintal}</Text>
-                    <Text style={styles.priceUnit}>/{t(selectedLanguage, 'perQuintal')}</Text>
+                    <Text style={styles.dealCount}>
+                      · {buyer.successfulPurchases}{' '}
+                      {t(selectedLanguage, 'successfulDeals')}
+                    </Text>
                   </View>
                 </View>
 
-                <View style={styles.buyerDetailsGrid}>
-                  <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>{t(selectedLanguage, 'distance')}</Text>
-                    <Text style={styles.detailValue}>{buyer.distanceKm} km</Text>
-                  </View>
+                <View style={[styles.priceBox, active && styles.priceBoxActive]}>
+                  <Text style={styles.priceNumber}>₹{buyer.pricePerQuintal}</Text>
+                  <Text style={styles.priceUnit}>
+                    /{t(selectedLanguage, 'perQuintal')}
+                  </Text>
+                </View>
+              </View>
 
-                  <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>{t(selectedLanguage, 'paymentMode')}</Text>
-                    <Text style={styles.detailValue}>{buyer.paymentMode}</Text>
-                  </View>
-
-                  <View style={styles.detailItem}>
-                    <Text style={styles.detailLabel}>{t(selectedLanguage, 'pickupWindow')}</Text>
-                    <Text style={styles.detailValue}>{buyer.pickupWindow}</Text>
-                  </View>
+              <View
+                style={[
+                  styles.buyerDetailsGrid,
+                  active && styles.buyerDetailsGridActive,
+                ]}
+              >
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>
+                    {t(selectedLanguage, 'distance')}
+                  </Text>
+                  <Text style={styles.detailValue}>{buyer.distanceKm} km</Text>
                 </View>
 
-                <View style={styles.cardFooterNet}>
-                  <Text style={styles.estNetLabel}>{t(selectedLanguage, 'estimatedNet')}:</Text>
-                  <Text style={styles.estNetValue}>₹{localEarnings.net.toLocaleString()}</Text>
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>
+                    {t(selectedLanguage, 'paymentMode')}
+                  </Text>
+                  <Text style={styles.detailValue}>{buyer.paymentMode}</Text>
                 </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </ImageBackground>
+
+                <View style={styles.detailItem}>
+                  <Text style={styles.detailLabel}>
+                    {t(selectedLanguage, 'pickupWindow')}
+                  </Text>
+                  <Text style={styles.detailValue}>{buyer.pickupWindow}</Text>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.cardFooterNet,
+                  active && styles.cardFooterNetActive,
+                ]}
+              >
+                <Text style={styles.estNetLabel}>
+                  {t(selectedLanguage, 'estimatedNet')}
+                </Text>
+                <Text style={styles.estNetValue}>
+                  ₹{localEarnings.net.toLocaleString()}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -214,143 +268,151 @@ export default function BuyerConnectScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 48,
   },
+  pressed: {
+    opacity: 0.72,
+  },
+  pressedCard: {
+    opacity: 0.9,
+  },
+
+  // Unified Header
   headerRow: {
-    marginBottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
   },
   backBtn: {
     alignSelf: 'flex-start',
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   titleSection: {
-    marginBottom: spacing.lg,
+    marginBottom: 18,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.4,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
+    lineHeight: 32,
   },
   subtitle: {
     marginTop: 4,
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
+    color: minimal.inkSecondary,
+    fontSize: 14,
+    lineHeight: 20,
   },
 
-  // Calculator Card
+  // Profit Calculator Card
   calcCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.92)',
-    borderRadius: radii.xl,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
+    borderColor: minimal.border,
+    padding: 18,
+    marginBottom: 24,
   },
   calcHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 14,
+    gap: 10,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+    color: minimal.ink,
+    flex: 1,
   },
   cropBadge: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
+    backgroundColor: minimal.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   cropBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.emerald,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.accent,
     textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   inputWrap: {
-    marginBottom: spacing.md,
+    marginBottom: 14,
   },
   inputPrefix: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.gold,
-    letterSpacing: 0.8,
-    marginBottom: 4,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.inkSecondary,
+    letterSpacing: 0.6,
+    marginBottom: 6,
   },
   input: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    color: '#ffffff',
+    borderColor: minimal.border,
+    color: minimal.ink,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   calcMetricsBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: radii.md,
-    padding: 12,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 14,
   },
   calcLineRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   calcLineLabel: {
-    fontSize: 12,
-    color: colors.muted,
+    fontSize: 13,
+    color: minimal.inkSecondary,
   },
   calcLineValue: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: colors.ink,
+    color: minimal.ink,
+  },
+  transportCostValue: {
+    color: minimal.danger,
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginVertical: 8,
+    backgroundColor: minimal.border,
+    marginVertical: 10,
   },
   netProfitRow: {
     flexDirection: 'row',
@@ -359,152 +421,197 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   netProfitLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.emerald,
-    letterSpacing: 0.8,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.accent,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   netEarningValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: colors.emerald,
-    letterSpacing: -0.4,
+    fontSize: 24,
+    fontWeight: '800',
+    color: minimal.accent,
+    letterSpacing: -0.5,
+    marginTop: 2,
   },
   verifiedDealBadge: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.sm,
+    backgroundColor: minimal.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    borderColor: minimal.accent,
   },
   verifiedDealText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '800',
-    color: colors.emerald,
+    color: minimal.accent,
     letterSpacing: 0.5,
   },
   recommendationBox: {
-    marginTop: 10,
-    backgroundColor: 'rgba(251, 191, 36, 0.1)',
-    borderRadius: radii.md,
-    padding: 10,
+    marginTop: 12,
+    backgroundColor: WARNING_SOFT,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: WARNING_INK,
+    padding: 12,
   },
   tipText: {
-    fontSize: 11,
-    color: colors.gold,
-    lineHeight: 16,
+    fontSize: 12,
+    color: WARNING_INK,
+    lineHeight: 17,
     fontWeight: '600',
   },
 
   // Buyers Section
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: spacing.md,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 12,
     letterSpacing: -0.3,
   },
   buyerCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 12,
   },
   buyerCardActive: {
-    borderColor: colors.emerald,
+    borderColor: minimal.accent,
     borderWidth: 1.5,
-    backgroundColor: 'rgba(20, 42, 29, 0.95)',
+    backgroundColor: minimal.accentSoft,
   },
   buyerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: spacing.md,
+    marginBottom: 12,
+    gap: 10,
   },
   buyerNameWrap: {
     flex: 1,
   },
+  buyerNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   buyerName: {
     fontSize: 16,
+    fontWeight: '700',
+    color: minimal.ink,
+    flexShrink: 1,
+  },
+  activeCheckBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeCheckText: {
+    color: minimal.accentInk,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#ffffff',
   },
   trustBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     marginTop: 4,
   },
   ratingBadge: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: WARNING_INK,
   },
   dealCount: {
-    fontSize: 11,
-    color: colors.muted,
+    fontSize: 12,
+    color: minimal.inkSecondary,
   },
-  pricePill: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderRadius: radii.md,
+  priceBox: {
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.25)',
+    borderColor: minimal.border,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     alignItems: 'flex-end',
+  },
+  priceBoxActive: {
+    backgroundColor: minimal.surface,
+    borderColor: minimal.accent,
   },
   priceNumber: {
     fontSize: 16,
-    fontWeight: '900',
-    color: colors.gold,
+    fontWeight: '800',
+    color: minimal.ink,
   },
   priceUnit: {
-    fontSize: 9,
-    color: colors.gold,
-    fontWeight: '700',
+    fontSize: 11,
+    color: minimal.inkSecondary,
+    fontWeight: '600',
   },
   buyerDetailsGrid: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
     padding: 10,
-    marginBottom: spacing.md,
+    marginBottom: 12,
+    gap: 8,
+  },
+  buyerDetailsGridActive: {
+    backgroundColor: minimal.surface,
   },
   detailItem: {
     flex: 1,
     alignItems: 'center',
   },
   detailLabel: {
-    fontSize: 9,
-    color: colors.faint,
+    fontSize: 11,
+    color: minimal.inkTertiary,
     fontWeight: '700',
     textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   detailValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: colors.inkSecondary,
-    marginTop: 2,
+    color: minimal.ink,
+    marginTop: 3,
+    textAlign: 'center',
   },
   cardFooterNet: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: minimal.border,
+  },
+  cardFooterNetActive: {
+    borderTopColor: minimal.accent,
   },
   estNetLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkSecondary,
   },
   estNetValue: {
     fontSize: 16,
-    fontWeight: '900',
-    color: colors.emerald,
+    fontWeight: '800',
+    color: minimal.accent,
   },
 });
