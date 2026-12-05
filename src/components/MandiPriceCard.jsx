@@ -6,6 +6,16 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
   const modalPrice = Math.round(item.modalPrice || 0);
   const minPrice = Math.round(item.minPrice || 0);
   const maxPrice = Math.round(item.maxPrice || 0);
+  const rangePct =
+    maxPrice > minPrice
+      ? Math.min(
+          100,
+          Math.max(
+            8,
+            Math.round(((modalPrice - minPrice) / (maxPrice - minPrice)) * 100),
+          ),
+        )
+      : 50;
 
   return (
     <View style={styles.card}>
@@ -36,7 +46,7 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
 
         <View style={styles.rangeIndicator}>
           <View style={styles.rangeTrack}>
-            <View style={styles.rangeFill} />
+            <View style={[styles.rangeFill, { width: `${rangePct}%` }]} />
           </View>
         </View>
 
@@ -98,7 +108,7 @@ const styles = StyleSheet.create({
   },
   modalLabel: {
     color: minimal.accent,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
@@ -126,7 +136,7 @@ const styles = StyleSheet.create({
   },
   rangeLabel: {
     color: minimal.inkTertiary,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -149,7 +159,6 @@ const styles = StyleSheet.create({
   },
   rangeFill: {
     height: '100%',
-    width: '60%',
     backgroundColor: minimal.accent,
     borderRadius: 2,
   },

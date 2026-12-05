@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     borderColor: minimal.accent,
   },
   verifiedDealText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
     color: minimal.accent,
     letterSpacing: 0.5,
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     color: minimal.ink,
   },
   priceUnit: {
-    fontSize: 10,
+    fontSize: 11,
     color: minimal.inkSecondary,
     fontWeight: '600',
   },
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   detailLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: minimal.inkTertiary,
     fontWeight: '700',
     textTransform: 'uppercase',

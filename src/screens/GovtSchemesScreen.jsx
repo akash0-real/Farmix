@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   benefitLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: minimal.accent,
     letterSpacing: 0.6,

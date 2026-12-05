@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   Alert,
+  Modal,
+  Pressable,
   View,
   Text,
   StyleSheet,
@@ -23,7 +25,6 @@ import {
   stopVoiceSession,
 } from '../services/voiceAssistantService';
 import {
-  formatBadge,
   getCurrentBadge,
   getNextBadge,
   getRewards,
@@ -49,6 +50,7 @@ export default function HomeScreen({
   const [lastVoiceText, setLastVoiceText] = useState('');
   const [lastVoiceActionKey, setLastVoiceActionKey] = useState('');
   const [rewards, setRewards] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const lastSpokenAlertIdRef = useRef(null);
 
   useEffect(() => {
@@ -164,6 +166,24 @@ export default function HomeScreen({
     ? getCurrentBadge(Number(rewards.points || 0))
     : null;
   const nextBadge = rewards ? getNextBadge(Number(rewards.points || 0)) : null;
+
+  const badgeProgressPct = useMemo(() => {
+    if (!rewards || !nextBadge) return 100;
+    const currentPoints = Number(rewards.points || 0);
+    const startMin = Number(currentBadge?.min || 0);
+    const targetMin = Number(
+      nextBadge?.badge?.min ?? currentPoints + Number(nextBadge.pointsNeeded || 0),
+    );
+    if (targetMin <= startMin) return 100;
+    const raw = Math.round(((currentPoints - startMin) / (targetMin - startMin)) * 100);
+    return Math.min(100, Math.max(4, raw));
+  }, [rewards, currentBadge, nextBadge]);
+
+  const badgeTitle = currentBadge
+    ? selectedLanguage === 'Hindi'
+      ? currentBadge.nameHi || currentBadge.name
+      : currentBadge.name
+    : 'Beginner';
 
   const isDistrictWatch = Boolean(
     latestAlert &&
@@ -322,12 +342,14 @@ export default function HomeScreen({
     }
   };
 
-  const showComingSoon = () => {
-    Alert.alert(
-      t(selectedLanguage, 'comingSoonTitle'),
-      t(selectedLanguage, 'comingSoonMessage'),
-    );
-  };
+  const locationSummary = [user.village, user.district, user.state]
+    .filter(Boolean)
+    .join(', ');
+
+  const cropsSummary =
+    Array.isArray(user.crops) && user.crops.length > 0
+      ? user.crops.map(cropId => t(selectedLanguage, cropId)).join(', ')
+      : t(selectedLanguage, 'notAvailable');
 
   const dashboardModules = [
     {
@@ -395,15 +417,10 @@ export default function HomeScreen({
               onPress={onAlerts}
               activeOpacity={0.8}
             >
-              <Text style={styles.headerActionText}>Alerts</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.headerActionBtn}
-              onPress={onLogout}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.headerActionMutedText}>Logout</Text>
+              {isDistrictWatch ? <View style={styles.headerAlertDot} /> : null}
+              <Text style={styles.headerActionText}>
+                {t(selectedLanguage, 'alertCenter')}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -450,7 +467,9 @@ export default function HomeScreen({
               onPress={handleVoicePlay}
               activeOpacity={0.8}
             >
-              <Text style={styles.listenButtonText}>Listen</Text>
+              <Text style={styles.listenButtonText}>
+                {t(selectedLanguage, 'tapToHear')}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -574,11 +593,15 @@ export default function HomeScreen({
               onPress={item.onPress}
               activeOpacity={0.85}
             >
-              <View
-                style={[styles.cardAccentBar, { backgroundColor: item.accent }]}
-              />
-              <Text style={styles.gridCardTitle}>{item.title}</Text>
-              <Text style={styles.gridCardSub}>{item.subtitle}</Text>
+              <View style={styles.gridCardTop}>
+                <View
+                  style={[styles.cardAccentBar, { backgroundColor: item.accent }]}
+                />
+                <Text style={styles.gridCardTitle}>{item.title}</Text>
+                <Text style={styles.gridCardSub} numberOfLines={2}>
+                  {item.subtitle}
+                </Text>
+              </View>
               <View style={styles.gridCardFooter}>
                 <Text style={[styles.gridCardArrow, { color: item.accent }]}>
                   →
@@ -615,11 +638,7 @@ export default function HomeScreen({
                 <Text style={styles.impactTitle}>
                   {t(selectedLanguage, 'myImpact')}
                 </Text>
-                <Text style={styles.impactBadgeText}>
-                  {currentBadge
-                    ? formatBadge(currentBadge, selectedLanguage)
-                    : 'Farmer Starter'}
-                </Text>
+                <Text style={styles.impactBadgeText}>{badgeTitle}</Text>
               </View>
               <View style={styles.pointsBox}>
                 <Text style={styles.pointsNumber}>{rewards.points || 0}</Text>
@@ -659,7 +678,12 @@ export default function HomeScreen({
             {nextBadge ? (
               <View style={styles.progressWrap}>
                 <View style={styles.progressBar}>
-                  <View style={styles.progressFill} />
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { width: `${badgeProgressPct}%` },
+                    ]}
+                  />
                 </View>
                 <Text style={styles.progressHint}>
                   {t(selectedLanguage, 'nextBadgeIn', {
@@ -732,12 +756,98 @@ export default function HomeScreen({
 
         <TouchableOpacity
           style={styles.dockTab}
-          onPress={showComingSoon}
+          onPress={() => setShowProfileModal(true)}
           activeOpacity={0.8}
         >
           <Text style={styles.dockLabel}>{t(selectedLanguage, 'profile')}</Text>
         </TouchableOpacity>
       </View>
+
+      <Modal
+        visible={showProfileModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowProfileModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setShowProfileModal(false)}
+          />
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>
+              {user.name || t(selectedLanguage, 'farmerDefaultName')}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              {user.phoneNumber || selectedLanguage || 'English'}
+            </Text>
+
+            <View style={styles.profileDetailsCard}>
+              <View style={styles.profileRow}>
+                <Text style={styles.profileRowLabel}>
+                  {t(selectedLanguage, 'locationTitle')}
+                </Text>
+                <Text style={styles.profileRowValue}>
+                  {locationSummary || t(selectedLanguage, 'notAvailable')}
+                </Text>
+              </View>
+              <View style={styles.profileDivider} />
+              <View style={styles.profileRow}>
+                <Text style={styles.profileRowLabel}>
+                  {t(selectedLanguage, 'totalArea')}
+                </Text>
+                <Text style={styles.profileRowValue}>
+                  {user.farmSize || '0'} {t(selectedLanguage, 'acres')} ·{' '}
+                  {user.farmType
+                    ? t(selectedLanguage, user.farmType)
+                    : t(selectedLanguage, 'notAvailable')}
+                </Text>
+              </View>
+              <View style={styles.profileDivider} />
+              <View style={styles.profileRow}>
+                <Text style={styles.profileRowLabel}>
+                  {t(selectedLanguage, 'crops')}
+                </Text>
+                <Text style={styles.profileRowValue}>{cropsSummary}</Text>
+              </View>
+              <View style={styles.profileDivider} />
+              <View style={styles.profileRow}>
+                <Text style={styles.profileRowLabel}>
+                  {t(selectedLanguage, 'selectLanguageTitle')}
+                </Text>
+                <Text style={styles.profileRowValue}>
+                  {selectedLanguage || 'English'}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.signOutButton,
+                pressed && styles.modalBtnPressed,
+              ]}
+              onPress={() => {
+                setShowProfileModal(false);
+                onLogout?.();
+              }}
+            >
+              <Text style={styles.signOutButtonText}>Sign Out</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.modalCloseButton,
+                pressed && styles.modalBtnPressed,
+              ]}
+              onPress={() => setShowProfileModal(false)}
+            >
+              <Text style={styles.modalCloseText}>
+                {t(selectedLanguage, 'close')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -784,6 +894,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: minimal.surface,
     borderWidth: 1,
     borderColor: minimal.border,
@@ -792,15 +905,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
+  headerAlertDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: minimal.danger,
+  },
   headerActionText: {
     fontSize: 12,
     fontWeight: '600',
     color: minimal.ink,
-  },
-  headerActionMutedText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: minimal.inkSecondary,
   },
 
   // Farm Summary Card
@@ -823,7 +937,7 @@ const styles = StyleSheet.create({
     borderRightColor: minimal.surfaceMuted,
   },
   summaryLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: minimal.inkTertiary,
     letterSpacing: 0.5,
@@ -934,7 +1048,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: minimal.inkTertiary,
     letterSpacing: 0.5,
@@ -1018,7 +1132,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   voiceHeardBadge: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     color: minimal.inkSecondary,
     textTransform: 'uppercase',
@@ -1066,7 +1180,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: minimal.border,
     padding: 16,
-    minHeight: 132,
+    minHeight: 136,
+    justifyContent: 'space-between',
+  },
+  gridCardTop: {
+    marginBottom: 8,
   },
   cardAccentBar: {
     width: 28,
@@ -1084,10 +1202,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     color: minimal.inkSecondary,
-    flex: 1,
   },
   gridCardFooter: {
-    marginTop: 10,
     alignItems: 'flex-end',
   },
   gridCardArrow: {
@@ -1119,7 +1235,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   schemesEyebrow: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
     color: minimal.info,
@@ -1186,7 +1302,7 @@ const styles = StyleSheet.create({
   },
   pointsLabel: {
     color: minimal.warning,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
@@ -1208,7 +1324,7 @@ const styles = StyleSheet.create({
     color: minimal.ink,
   },
   impactStatLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: minimal.inkSecondary,
     fontWeight: '600',
     marginTop: 2,
@@ -1230,7 +1346,6 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    width: '65%',
     backgroundColor: minimal.accent,
     borderRadius: 2,
   },
@@ -1310,7 +1425,99 @@ const styles = StyleSheet.create({
   },
   stopBtnText: {
     color: minimal.danger,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
+  },
+
+  // Profile Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 24, 21, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  modalSheet: {
+    backgroundColor: minimal.surface,
+    borderTopLeftRadius: minimal.radii.sheet,
+    borderTopRightRadius: minimal.radii.sheet,
+    borderCurve: 'continuous',
+    padding: 24,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: minimal.ink,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    marginTop: 2,
+    marginBottom: 18,
+  },
+  profileDetailsCard: {
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingHorizontal: 16,
+    marginBottom: 18,
+  },
+  profileRow: {
+    paddingVertical: 12,
+  },
+  profileRowLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: minimal.inkTertiary,
+    marginBottom: 3,
+  },
+  profileRowValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: minimal.ink,
+  },
+  profileDivider: {
+    height: 1,
+    backgroundColor: minimal.border,
+  },
+  signOutButton: {
+    height: 50,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.dangerSoft,
+    borderWidth: 1,
+    borderColor: minimal.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  signOutButtonText: {
+    color: minimal.danger,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modalCloseButton: {
+    height: 50,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCloseText: {
+    color: minimal.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  modalBtnPressed: {
+    opacity: 0.85,
   },
 });

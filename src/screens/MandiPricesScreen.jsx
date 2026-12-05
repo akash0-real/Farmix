@@ -633,7 +633,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sellBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
     color: minimal.accent,
     letterSpacing: 0.6,
@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   buyBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
     color: INFO_INK,
     letterSpacing: 0.6,
@@ -879,7 +879,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   priceRangeLabel: {
-    fontSize: 10,
+    fontSize: 11,
     color: minimal.inkTertiary,
     fontWeight: '700',
     textTransform: 'uppercase',
