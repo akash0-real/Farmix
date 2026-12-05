@@ -120,3 +120,27 @@ export const glassCard = {
   overflow: 'hidden',
 };
 
+export const minimal = {
+  bg: '#F6F5F0',
+  surface: '#FFFFFF',
+  surfaceMuted: '#ECEAE2',
+  ink: '#141815',
+  inkSecondary: '#555C56',
+  inkTertiary: '#8A908A',
+  accent: '#1E4D32',
+  accentSoft: '#E8F0EA',
+  accentInk: '#FFFFFF',
+  border: '#DEDBD2',
+  borderActive: '#141815',
+  danger: '#B91C1C',
+  dangerSoft: '#FCECEC',
+  disabledBg: '#D8D5CC',
+  disabledInk: '#8A908A',
+  radii: {
+    sm: 8,
+    md: 10,
+    lg: 12,
+    sheet: 18,
+  },
+};
+

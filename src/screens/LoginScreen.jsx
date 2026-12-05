@@ -1,19 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  View,
   TextInput,
-  ActivityIndicator,
-  Alert,
-  ImageBackground,
-  Linking,
-  Modal,
+  View,
 } from 'react-native';
 import Tts from 'react-native-tts';
-import { sendOtp as firebaseSendOtp, verifyOtp as firebaseVerifyOtp } from '../services/firebaseService';
+import {
+  sendOtp as firebaseSendOtp,
+  verifyOtp as firebaseVerifyOtp,
+} from '../services/firebaseService';
 import {
   LANGUAGE_OPTIONS,
   MORE_LANGUAGES,
@@ -32,9 +36,7 @@ import {
   startVoiceSession,
   stopVoiceSession,
 } from '../services/voiceAssistantService';
-import { colors, radii, spacing } from '../theme/theme';
-
-const farmImage = require('../assests/images/field.jpg');
+import { minimal } from '../theme/theme';
 
 export default function LoginScreen({
   selectedLanguage,
@@ -50,6 +52,8 @@ export default function LoginScreen({
   const [showMoreLanguages, setShowMoreLanguages] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const [isListening, setIsListening] = useState(false);
+  const [phoneFocused, setPhoneFocused] = useState(false);
+  const [otpFocused, setOtpFocused] = useState(false);
   const timerRef = useRef(null);
 
   const speakInSelectedLanguage = message => {
@@ -110,7 +114,7 @@ export default function LoginScreen({
     } catch (error) {
       Alert.alert(
         t(selectedLanguage, 'errorTitle'),
-        error.message || t(selectedLanguage, 'sendOtpError')
+        error.message || t(selectedLanguage, 'sendOtpError'),
       );
     } finally {
       setLoading(false);
@@ -119,11 +123,17 @@ export default function LoginScreen({
 
   const verifyOtp = async () => {
     if (otp.length !== 6) {
-      Alert.alert(t(selectedLanguage, 'invalidOtpTitle'), t(selectedLanguage, 'invalidOtpMessage'));
+      Alert.alert(
+        t(selectedLanguage, 'invalidOtpTitle'),
+        t(selectedLanguage, 'invalidOtpMessage'),
+      );
       return;
     }
     if (!confirmation) {
-      Alert.alert(t(selectedLanguage, 'errorTitle'), t(selectedLanguage, 'requestNewOtp'));
+      Alert.alert(
+        t(selectedLanguage, 'errorTitle'),
+        t(selectedLanguage, 'requestNewOtp'),
+      );
       setStep('phone');
       return;
     }
@@ -138,7 +148,7 @@ export default function LoginScreen({
     } catch (error) {
       Alert.alert(
         t(selectedLanguage, 'verificationFailed'),
-        error.message || t(selectedLanguage, 'invalidOtpRetry')
+        error.message || t(selectedLanguage, 'invalidOtpRetry'),
       );
       setLoading(false);
     }
@@ -180,7 +190,7 @@ export default function LoginScreen({
       await startVoiceSession({
         locale: getTtsCode(selectedLanguage),
         autoStopMs: 7000,
-        onResults: (transcript) => {
+        onResults: transcript => {
           const inferredLanguage = detectLanguageFromTranscript(transcript);
           if (inferredLanguage && inferredLanguage !== selectedLanguage) {
             onSelectLanguage(inferredLanguage);
@@ -213,7 +223,10 @@ export default function LoginScreen({
     } catch (error) {
       setIsListening(false);
       const message = error?.message ? String(error.message) : '';
-      if (message.includes('VOICE_PERMISSION_BLOCKED') || message.includes('RECORD_AUDIO')) {
+      if (
+        message.includes('VOICE_PERMISSION_BLOCKED') ||
+        message.includes('RECORD_AUDIO')
+      ) {
         Alert.alert(
           t(selectedLanguage, 'voiceInputFailedTitle'),
           t(selectedLanguage, 'micPermissionBlocked'),
@@ -236,632 +249,566 @@ export default function LoginScreen({
     }
   };
 
+  const sendDisabled = loading || isListening;
+
   return (
-    <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.hero} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayBottom} />
-
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <View style={styles.brandRow}>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoGlyph}>🌿</Text>
-            </View>
-            <Text style={styles.brandText}>Farmix</Text>
-          </View>
-
-          <View style={styles.floatingTag}>
-            <Text style={styles.floatingTagIcon}>🔐</Text>
-            <Text style={styles.floatingTagText}>{t(selectedLanguage, 'secureLogin')}</Text>
-          </View>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topBar}>
+          <Pressable
+            onPress={onBack}
+            style={({ pressed }) => [
+              styles.backLink,
+              pressed && styles.pressedSoft,
+            ]}
+          >
+            <Text style={styles.backLinkText}>
+              {t(selectedLanguage, 'backArrow')}
+            </Text>
+          </Pressable>
+          <Text style={styles.wordmark}>Farmix</Text>
         </View>
 
-        <ScrollView
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Glass Sheet */}
-          <View style={styles.glassSheet}>
-            <View style={styles.glassInner}>
-              <View style={styles.handle} />
+        {step === 'phone' ? (
+          <View style={styles.section}>
+            <Text style={styles.heading}>
+              {GREETING_MESSAGES[selectedLanguage] || GREETING_MESSAGES.English}
+            </Text>
+            <Text style={styles.subtitle}>
+              {t(selectedLanguage, 'enterPhoneToStart')}
+            </Text>
 
-              {step === 'phone' ? (
-                <>
-                  <Text style={styles.voiceTitle}>
-                    {GREETING_MESSAGES[selectedLanguage] || GREETING_MESSAGES.English} 👋
-                  </Text>
-                  <Text style={styles.voiceSubtitle}>
-                    {t(selectedLanguage, 'enterPhoneToStart')}
-                  </Text>
+            <View
+              style={[
+                styles.phoneInputRow,
+                phoneFocused && styles.inputRowFocused,
+              ]}
+            >
+              <View style={styles.countryCode}>
+                <Text style={styles.countryCodeText}>+91</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInput}
+                placeholder={t(selectedLanguage, 'enterPhoneNumber')}
+                keyboardType="phone-pad"
+                maxLength={10}
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholderTextColor={minimal.inkTertiary}
+                onFocus={() => setPhoneFocused(true)}
+                onBlur={() => setPhoneFocused(false)}
+              />
+            </View>
 
-                  {/* Concentric Voice Mic Button */}
-                  <Pressable
-                    style={[
-                      styles.micOuter,
-                      isListening && styles.micOuterListening,
-                    ]}
-                    onPress={handleVoicePhoneInput}
-                    onLongPress={speakWelcome}
-                  >
-                    <View style={[styles.micInner, isListening && styles.micInnerListening]}>
-                      <Text style={styles.micEmoji}>{isListening ? '🎙️' : '🎤'}</Text>
-                    </View>
-                  </Pressable>
-                  <Text style={styles.micHint}>
-                    {isListening
-                      ? t(selectedLanguage, 'voiceListeningNow')
-                      : t(selectedLanguage, 'tapMicHint')}
-                  </Text>
-
-                  {/* Phone Input Row */}
-                  <View style={styles.phoneInputRow}>
-                    <View style={styles.countryCode}>
-                      <Text style={styles.countryCodeText}>🇮🇳 +91</Text>
-                    </View>
-                    <TextInput
-                      style={styles.phoneInput}
-                      placeholder={t(selectedLanguage, 'enterPhoneNumber')}
-                      keyboardType="phone-pad"
-                      maxLength={10}
-                      value={phoneNumber}
-                      onChangeText={setPhoneNumber}
-                      placeholderTextColor={colors.faint}
-                    />
-                  </View>
-
-                  {/* Send OTP Button */}
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      loading && styles.buttonDisabled,
-                      pressed && !loading && { opacity: 0.9, transform: [{ scale: 0.99 }] },
-                    ]}
-                    onPress={sendOtp}
-                    disabled={loading || isListening}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#ffffff" />
-                    ) : (
-                      <Text style={styles.primaryButtonText}>{t(selectedLanguage, 'sendOtp')} →</Text>
-                    )}
-                  </Pressable>
-
-                  {/* Language Selection */}
-                  <Text style={styles.sectionLabel}>{t(selectedLanguage, 'selectLanguage')}</Text>
-                  <View style={styles.languageGrid}>
-                    {LANGUAGE_OPTIONS.map(({ label, nativeLabel }) => {
-                      const isSelected = selectedLanguage === label;
-                      const isMoreSelected = label === 'More...' && MORE_LANGUAGES.some(l => l.label === selectedLanguage);
-                      return (
-                        <Pressable
-                          key={label}
-                          onPress={() => handleLanguageSelect(label)}
-                          style={[
-                            styles.languageButton,
-                            (isSelected || isMoreSelected) && styles.languageButtonActive,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.languageButtonText,
-                              (isSelected || isMoreSelected) && styles.languageButtonTextActive,
-                            ]}
-                          >
-                            {label === 'More...' && isMoreSelected
-                              ? ALL_LANGUAGES.find(l => l.label === selectedLanguage)?.nativeLabel || selectedLanguage
-                              : nativeLabel || label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </>
-              ) : (
-                <>
-                  {/* OTP Screen */}
-                  <Text style={styles.otpTitle}>{t(selectedLanguage, 'enterOtp')} 🔐</Text>
-                  <Text style={styles.otpSubtitle}>
-                    {t(selectedLanguage, 'sentToPhone', { phone: phoneNumber })}
-                  </Text>
-
-                  <TextInput
-                    style={styles.otpInput}
-                    placeholder="• • • • • •"
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    value={otp}
-                    onChangeText={setOtp}
-                    placeholderTextColor={colors.faint}
-                    textAlign="center"
-                    letterSpacing={12}
-                  />
-
-                  {isListening ? (
-                    <Pressable style={styles.stopListeningBtn} onPress={stopVoiceSession}>
-                      <Text style={styles.stopListeningText}>
-                        {t(selectedLanguage, 'voiceStopListening')}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-
-                  {/* Verify Button */}
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      loading && styles.buttonDisabled,
-                      pressed && !loading && { opacity: 0.9 },
-                    ]}
-                    onPress={verifyOtp}
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#ffffff" />
-                    ) : (
-                      <Text style={styles.primaryButtonText}>{t(selectedLanguage, 'verifyOtp')} ✓</Text>
-                    )}
-                  </Pressable>
-
-                  {/* Timer & Resend */}
-                  <View style={styles.resendRow}>
-                    <Text style={styles.timerText}>
-                      {timer > 0 ? t(selectedLanguage, 'resendIn', { seconds: timer }) : ''}
-                    </Text>
-                    <Pressable onPress={resendOtp} disabled={timer > 0}>
-                      <Text
-                        style={[styles.resendText, timer > 0 && styles.resendDisabled]}
-                      >
-                        {t(selectedLanguage, 'resendOtp')}
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  <Pressable
-                    onPress={() => setStep('phone')}
-                    style={styles.changeNumber}
-                  >
-                    <Text style={styles.changeNumberText}>← {t(selectedLanguage, 'changeNumber')}</Text>
-                  </Pressable>
-                </>
-              )}
-
-              <Pressable onPress={onBack} style={styles.backButton}>
-                <Text style={styles.backButtonText}>{t(selectedLanguage, 'back')}</Text>
+            <View
+              style={[
+                styles.voiceRow,
+                isListening && styles.voiceRowListening,
+              ]}
+            >
+              <Pressable
+                style={styles.voiceTrigger}
+                onPress={handleVoicePhoneInput}
+                onLongPress={speakWelcome}
+              >
+                <Text
+                  style={[
+                    styles.voiceHintText,
+                    isListening && styles.voiceHintTextListening,
+                  ]}
+                >
+                  {isListening
+                    ? t(selectedLanguage, 'voiceListeningNow')
+                    : t(selectedLanguage, 'tapMicHint')}
+                </Text>
               </Pressable>
+              {isListening ? (
+                <Pressable
+                  style={styles.stopListeningBtn}
+                  onPress={stopVoiceSession}
+                >
+                  <Text style={styles.stopListeningText}>
+                    {t(selectedLanguage, 'voiceStopListening')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                sendDisabled && styles.buttonDisabled,
+                pressed && !sendDisabled && styles.pressed,
+              ]}
+              onPress={sendOtp}
+              disabled={sendDisabled}
+            >
+              {loading ? (
+                <ActivityIndicator color={minimal.ink} />
+              ) : (
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    sendDisabled && styles.primaryButtonTextDisabled,
+                  ]}
+                >
+                  {t(selectedLanguage, 'sendOtp')}
+                </Text>
+              )}
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Text style={styles.sectionLabel}>
+              {t(selectedLanguage, 'selectLanguage')}
+            </Text>
+            <View style={styles.languageGrid}>
+              {LANGUAGE_OPTIONS.map(({ label, nativeLabel }) => {
+                const isSelected = selectedLanguage === label;
+                const isMoreSelected =
+                  label === 'More...' &&
+                  MORE_LANGUAGES.some(l => l.label === selectedLanguage);
+                const active = isSelected || isMoreSelected;
+                return (
+                  <Pressable
+                    key={label}
+                    onPress={() => handleLanguageSelect(label)}
+                    style={[
+                      styles.languageButton,
+                      active && styles.languageButtonActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.languageButtonText,
+                        active && styles.languageButtonTextActive,
+                      ]}
+                    >
+                      {label === 'More...' && isMoreSelected
+                        ? ALL_LANGUAGES.find(l => l.label === selectedLanguage)
+                            ?.nativeLabel || selectedLanguage
+                        : nativeLabel || label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
-        </ScrollView>
+        ) : (
+          <View style={styles.section}>
+            <Text style={styles.heading}>
+              {t(selectedLanguage, 'enterOtp')}
+            </Text>
+            <Text style={styles.subtitle}>
+              {t(selectedLanguage, 'sentToPhone', { phone: phoneNumber })}
+            </Text>
 
-        {/* More Languages Modal */}
-        <Modal
-          visible={showMoreLanguages}
-          transparent={true}
-          animationType="slide"
-          onRequestClose={() => setShowMoreLanguages(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHandle} />
-              <Text style={styles.modalTitle}>{t(selectedLanguage, 'selectLanguageTitle')}</Text>
-              <Text style={styles.modalSubtitle}>{t(selectedLanguage, 'choosePreferredLanguage')}</Text>
-              <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-                <View style={styles.modalLanguageGrid}>
-                  {MORE_LANGUAGES.map(({ label, nativeLabel }) => {
-                    const isSelected = selectedLanguage === label;
-                    return (
-                      <Pressable
-                        key={label}
-                        onPress={() => handleMoreLanguageSelect(label)}
+            <TextInput
+              style={[styles.otpInput, otpFocused && styles.inputRowFocused]}
+              placeholder="• • • • • •"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={otp}
+              onChangeText={setOtp}
+              placeholderTextColor={minimal.inkTertiary}
+              textAlign="center"
+              onFocus={() => setOtpFocused(true)}
+              onBlur={() => setOtpFocused(false)}
+            />
+
+            {isListening ? (
+              <Pressable
+                style={styles.otpStopBtn}
+                onPress={stopVoiceSession}
+              >
+                <Text style={styles.stopListeningText}>
+                  {t(selectedLanguage, 'voiceStopListening')}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                loading && styles.buttonDisabled,
+                pressed && !loading && styles.pressed,
+              ]}
+              onPress={verifyOtp}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={minimal.ink} />
+              ) : (
+                <Text
+                  style={[
+                    styles.primaryButtonText,
+                    loading && styles.primaryButtonTextDisabled,
+                  ]}
+                >
+                  {t(selectedLanguage, 'verifyOtp')}
+                </Text>
+              )}
+            </Pressable>
+
+            <View style={styles.resendRow}>
+              <Text style={styles.timerText}>
+                {timer > 0
+                  ? t(selectedLanguage, 'resendIn', { seconds: timer })
+                  : ''}
+              </Text>
+              <Pressable onPress={resendOtp} disabled={timer > 0}>
+                <Text
+                  style={[
+                    styles.resendText,
+                    timer > 0 && styles.resendDisabled,
+                  ]}
+                >
+                  {t(selectedLanguage, 'resendOtp')}
+                </Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={() => setStep('phone')}
+              style={styles.changeNumber}
+            >
+              <Text style={styles.changeNumberText}>
+                {t(selectedLanguage, 'changeNumber')}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
+
+      <Modal
+        visible={showMoreLanguages}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowMoreLanguages(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              {t(selectedLanguage, 'selectLanguageTitle')}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              {t(selectedLanguage, 'choosePreferredLanguage')}
+            </Text>
+            <ScrollView
+              style={styles.modalScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.modalLanguageGrid}>
+                {MORE_LANGUAGES.map(({ label, nativeLabel }) => {
+                  const isSelected = selectedLanguage === label;
+                  return (
+                    <Pressable
+                      key={label}
+                      onPress={() => handleMoreLanguageSelect(label)}
+                      style={[
+                        styles.modalLanguageButton,
+                        isSelected && styles.modalLanguageButtonActive,
+                      ]}
+                    >
+                      <Text
                         style={[
-                          styles.modalLanguageButton,
-                          isSelected && styles.modalLanguageButtonActive,
+                          styles.modalLanguageNative,
+                          isSelected && styles.modalLanguageNativeActive,
                         ]}
                       >
-                        <Text style={styles.modalLanguageNative}>{nativeLabel}</Text>
-                        <Text style={styles.modalLanguageLabel}>{label}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-              <Pressable
-                style={styles.modalCloseButton}
-                onPress={() => setShowMoreLanguages(false)}
-              >
-                <Text style={styles.modalCloseText}>{t(selectedLanguage, 'close')}</Text>
-              </Pressable>
-            </View>
+                        {nativeLabel}
+                      </Text>
+                      <Text style={styles.modalLanguageLabel}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <Pressable
+              style={styles.modalCloseButton}
+              onPress={() => setShowMoreLanguages(false)}
+            >
+              <Text style={styles.modalCloseText}>
+                {t(selectedLanguage, 'close')}
+              </Text>
+            </Pressable>
           </View>
-        </Modal>
-      </ImageBackground>
-    </View>
+        </View>
+      </Modal>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  hero: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.45)',
-  },
-  overlayBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '65%',
-    backgroundColor: 'rgba(5, 18, 9, 0.75)',
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    paddingTop: 18,
-    zIndex: 10,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  logoBox: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoGlyph: {
-    fontSize: 18,
-  },
-  brandText: {
-    color: '#ffffff',
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  floatingTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  floatingTagIcon: { fontSize: 11 },
-  floatingTagText: {
-    color: colors.inkSecondary,
-    fontSize: 11,
-    fontWeight: '700',
+    backgroundColor: minimal.bg,
   },
   scrollView: {
     flex: 1,
-    marginTop: 20,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'flex-end',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
-  glassSheet: {
-    borderTopLeftRadius: radii.xl + 6,
-    borderTopRightRadius: radii.xl + 6,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    borderBottomWidth: 0,
-    backgroundColor: 'rgba(10, 24, 15, 0.94)',
-  },
-  glassInner: {
-    paddingHorizontal: spacing.xxl,
-    paddingTop: 12,
-    paddingBottom: spacing.xxl,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  voiceTitle: {
-    color: '#ffffff',
-    textAlign: 'center',
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '900',
-    marginTop: 4,
-    marginBottom: 6,
-    letterSpacing: -0.4,
-  },
-  voiceSubtitle: {
-    color: colors.muted,
-    textAlign: 'center',
-    fontSize: 14,
-    marginBottom: spacing.lg,
-    fontWeight: '500',
-  },
-
-  // Concentric Mic Button
-  micOuter: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(52, 211, 153, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
-    alignSelf: 'center',
+  topBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    marginBottom: 28,
   },
-  micOuterListening: {
-    borderColor: colors.coral,
-    backgroundColor: 'rgba(248, 113, 113, 0.1)',
-  },
-  micInner: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: '#1b6334',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    shadowColor: colors.emerald,
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  micInnerListening: {
-    backgroundColor: colors.coral,
-    borderColor: 'rgba(255, 255, 255, 0.8)',
-    shadowColor: colors.coral,
-  },
-  micEmoji: {
-    fontSize: 34,
-  },
-  micHint: {
-    textAlign: 'center',
-    color: colors.muted,
-    fontSize: 11,
-    marginBottom: spacing.lg,
-    fontWeight: '600',
-  },
-  stopListeningBtn: {
-    marginTop: 8,
-    alignSelf: 'center',
-    backgroundColor: 'rgba(248, 113, 113, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.4)',
-    borderRadius: radii.full,
+  backLink: {
     paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginBottom: 10,
+    paddingRight: 12,
   },
-  stopListeningText: {
-    color: '#ffd0d0',
-    fontSize: 11,
+  backLinkText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: minimal.ink,
+  },
+  wordmark: {
+    color: minimal.inkTertiary,
+    fontSize: 14,
     fontWeight: '700',
   },
-
-  // Phone Input
+  section: {
+    flex: 1,
+  },
+  heading: {
+    color: minimal.ink,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+  },
+  subtitle: {
+    color: minimal.inkSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+    marginTop: 6,
+    marginBottom: 24,
+  },
   phoneInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: radii.md,
+    height: 54,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    marginBottom: 12,
     overflow: 'hidden',
   },
+  inputRowFocused: {
+    borderColor: minimal.borderActive,
+  },
   countryCode: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    paddingHorizontal: 16,
+    height: '100%',
+    justifyContent: 'center',
     borderRightWidth: 1,
-    borderRightColor: 'rgba(255, 255, 255, 0.1)',
+    borderRightColor: minimal.border,
   },
   countryCodeText: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#ffffff',
+    color: minimal.ink,
   },
   phoneInput: {
     flex: 1,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    height: '100%',
     fontSize: 16,
-    color: '#ffffff',
+    color: minimal.ink,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  voiceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    marginBottom: 20,
+  },
+  voiceRowListening: {
+    backgroundColor: minimal.dangerSoft,
+    borderColor: minimal.danger,
+  },
+  voiceTrigger: {
+    flex: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  voiceHintText: {
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  voiceHintTextListening: {
+    color: minimal.danger,
+  },
+  stopListeningBtn: {
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  stopListeningText: {
+    color: minimal.danger,
+    fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 1,
+  },
+  otpStopBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: minimal.dangerSoft,
+    borderWidth: 1,
+    borderColor: minimal.danger,
+    borderRadius: minimal.radii.md,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 16,
   },
   primaryButton: {
-    backgroundColor: '#1b6334',
-    paddingVertical: 14,
-    borderRadius: radii.full,
+    backgroundColor: minimal.ink,
+    height: 54,
+    borderRadius: minimal.radii.lg,
     alignItems: 'center',
-    marginBottom: spacing.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    shadowColor: colors.emerald,
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    justifyContent: 'center',
   },
   buttonDisabled: {
-    opacity: 0.5,
+    backgroundColor: minimal.disabledBg,
   },
   primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    color: minimal.accentInk,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  primaryButtonTextDisabled: {
+    color: minimal.disabledInk,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: minimal.border,
+    marginVertical: 24,
   },
   sectionLabel: {
-    color: colors.emerald,
+    color: minimal.inkTertiary,
     fontSize: 11,
     letterSpacing: 1,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: 10,
+    fontWeight: '700',
+    marginBottom: 12,
     textTransform: 'uppercase',
   },
   languageGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 8,
-    marginBottom: spacing.md,
+    rowGap: 10,
   },
   languageButton: {
     width: '48.5%',
-    borderRadius: radii.md,
+    borderRadius: minimal.radii.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingVertical: 11,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     alignItems: 'center',
   },
   languageButtonActive: {
-    borderColor: colors.emerald,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderColor: minimal.accent,
+    backgroundColor: minimal.accentSoft,
   },
   languageButtonText: {
-    color: colors.inkSecondary,
+    color: minimal.ink,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   languageButtonTextActive: {
-    color: colors.emerald,
-  },
-
-  // OTP
-  otpTitle: {
-    color: '#ffffff',
-    textAlign: 'center',
-    fontSize: 26,
-    fontWeight: '900',
-    marginTop: 14,
-    marginBottom: 6,
-    letterSpacing: -0.4,
-  },
-  otpSubtitle: {
-    color: colors.muted,
-    textAlign: 'center',
-    fontSize: 14,
-    marginBottom: spacing.xl,
+    color: minimal.accent,
+    fontWeight: '700',
   },
   otpInput: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.md,
+    height: 58,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    paddingVertical: 16,
+    borderColor: minimal.border,
     fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    marginBottom: spacing.lg,
+    fontWeight: '700',
+    letterSpacing: 12,
+    color: minimal.ink,
+    marginBottom: 20,
+    paddingHorizontal: 16,
   },
   resendRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.lg,
-    paddingHorizontal: 4,
+    marginTop: 16,
+    marginBottom: 20,
   },
   timerText: {
-    color: colors.muted,
-    fontSize: 12,
+    color: minimal.inkSecondary,
+    fontSize: 13,
   },
   resendText: {
-    color: colors.emerald,
-    fontSize: 12,
+    color: minimal.accent,
+    fontSize: 13,
     fontWeight: '700',
   },
   resendDisabled: {
-    color: colors.faint,
+    color: minimal.inkTertiary,
   },
   changeNumber: {
-    alignSelf: 'center',
-    marginBottom: spacing.lg,
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
   },
   changeNumberText: {
-    color: colors.muted,
-    fontSize: 13,
+    color: minimal.inkSecondary,
+    fontSize: 14,
     fontWeight: '600',
   },
-  backButton: {
-    alignSelf: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+  pressed: {
+    opacity: 0.9,
   },
-  backButtonText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: '700',
+  pressedSoft: {
+    opacity: 0.65,
   },
-
-  // Modal styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(20, 24, 21, 0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#0c1a11',
-    borderTopLeftRadius: radii.xl + 6,
-    borderTopRightRadius: radii.xl + 6,
-    paddingHorizontal: spacing.xxl,
-    paddingTop: 12,
-    paddingBottom: 32,
+    backgroundColor: minimal.surface,
+    borderTopLeftRadius: minimal.radii.sheet,
+    borderTopRightRadius: minimal.radii.sheet,
+    padding: 24,
     maxHeight: '80%',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  modalHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    alignSelf: 'center',
-    marginBottom: spacing.lg,
   },
   modalTitle: {
-    color: '#ffffff',
-    fontSize: 22,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginBottom: 4,
+    color: minimal.ink,
+    fontSize: 20,
+    fontWeight: '800',
     letterSpacing: -0.3,
+    marginBottom: 4,
   },
   modalSubtitle: {
-    color: colors.muted,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
+    color: minimal.inkSecondary,
+    fontSize: 14,
+    marginBottom: 18,
   },
   modalScroll: {
     maxHeight: 280,
@@ -870,43 +817,48 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    rowGap: 8,
+    rowGap: 10,
   },
   modalLanguageButton: {
     width: '48.5%',
-    borderRadius: radii.md,
+    borderRadius: minimal.radii.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
     paddingVertical: 12,
+    paddingHorizontal: 10,
     alignItems: 'center',
   },
   modalLanguageButtonActive: {
-    borderColor: colors.emerald,
-    backgroundColor: 'rgba(52, 211, 153, 0.15)',
+    borderColor: minimal.accent,
+    backgroundColor: minimal.accentSoft,
   },
   modalLanguageNative: {
-    color: '#ffffff',
+    color: minimal.ink,
     fontSize: 16,
     fontWeight: '700',
     marginBottom: 2,
   },
+  modalLanguageNativeActive: {
+    color: minimal.accent,
+  },
   modalLanguageLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '600',
+    color: minimal.inkSecondary,
+    fontSize: 12,
+    fontWeight: '500',
   },
   modalCloseButton: {
-    marginTop: spacing.lg,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingVertical: 12,
-    borderRadius: radii.full,
+    marginTop: 18,
+    height: 48,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: minimal.border,
   },
   modalCloseText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 14,
     fontWeight: '700',
   },

@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -18,9 +17,7 @@ import {
   destroyVoiceSession,
   startVoiceSession,
 } from '../../services/voiceAssistantService';
-import { colors, radii, spacing } from '../../theme/theme';
-
-const farmImage = require('../../assests/images/field.jpg');
+import { minimal } from '../../theme/theme';
 
 export default function OnboardingNameScreen({ selectedLanguage, onNext }) {
   const { updateOnboardingData, onboardingData } = useUser();
@@ -28,23 +25,28 @@ export default function OnboardingNameScreen({ selectedLanguage, onNext }) {
   const [error, setError] = useState('');
   const [isListening, setIsListening] = useState(false);
 
-  const speakInSelectedLanguage = (message) => {
+  const speakInSelectedLanguage = message => {
     const ttsCode = getTtsCode(selectedLanguage);
     Tts.setDefaultLanguage(ttsCode);
     Tts.stop();
     Tts.speak(message);
   };
 
-  const getWelcomeMessage = () => (
-    `${t(selectedLanguage, 'onboardingNameTitle')} ${t(selectedLanguage, 'onboardingNameSubtitle')}`
-  );
+  const getWelcomeMessage = () =>
+    `${t(selectedLanguage, 'onboardingNameTitle')} ${t(
+      selectedLanguage,
+      'onboardingNameSubtitle',
+    )}`;
 
   useEffect(() => {
     const message = getWelcomeMessage();
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       speakInSelectedLanguage(message);
     }, 500);
-    return () => Tts.stop();
+    return () => {
+      clearTimeout(timer);
+      Tts.stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLanguage]);
 
@@ -85,101 +87,110 @@ export default function OnboardingNameScreen({ selectedLanguage, onNext }) {
           setIsListening(false);
         },
       });
-    } catch (error) {
+    } catch (err) {
       setIsListening(false);
     }
   };
 
+  const isDisabled = !name.trim();
+
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayBottom} />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.keyboardView}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* Progress Ribbon */}
-            <View style={styles.progressContainer}>
-              <View style={styles.progressBar}>
-                <View style={[styles.progressFill, { width: '33%' }]} />
-              </View>
-              <Text style={styles.progressText}>STEP 1 OF 3 · {t(selectedLanguage, 'nameStep')}</Text>
-            </View>
+          {/* 3-Segment Progress Bar (1/3) */}
+          <View style={styles.progressBar}>
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+            <View style={styles.progressSegment} />
+            <View style={styles.progressSegment} />
+          </View>
 
-            {/* Glass Card */}
-            <View style={styles.glassSheet}>
-              <View style={styles.glassInner}>
-                <View style={styles.handle} />
+          {/* Meta Row */}
+          <View style={styles.metaRow}>
+            <Text style={styles.stepText}>
+              {t(selectedLanguage, 'nameStep')}
+            </Text>
+            <Pressable
+              style={[
+                styles.voiceButton,
+                isListening && styles.voiceButtonListening,
+              ]}
+              onPress={speakWelcome}
+              onLongPress={handleVoiceNameInput}
+            >
+              <Text
+                style={[
+                  styles.voiceButtonText,
+                  isListening && styles.voiceButtonTextListening,
+                ]}
+              >
+                {isListening
+                  ? t(selectedLanguage, 'voiceListeningNow')
+                  : t(selectedLanguage, 'tapToHear')}
+              </Text>
+            </Pressable>
+          </View>
 
-                {/* Identity Icon */}
-                <View style={styles.iconContainer}>
-                  <Text style={styles.icon}>🌾</Text>
-                </View>
+          {/* Editorial Heading */}
+          <Text style={styles.title}>
+            {t(selectedLanguage, 'onboardingNameTitle')}
+          </Text>
+          <Text style={styles.subtitle}>
+            {t(selectedLanguage, 'onboardingNameSubtitle')}
+          </Text>
 
-                <Text style={styles.title}>{t(selectedLanguage, 'onboardingNameTitle')}</Text>
-                <Text style={styles.subtitle}>
-                  {t(selectedLanguage, 'onboardingNameSubtitle')}
-                </Text>
+          {/* Input Block */}
+          <View style={styles.inputContainer}>
+            <Text style={styles.inputLabel}>
+              {t(selectedLanguage, 'yourName')}
+            </Text>
+            <TextInput
+              style={[styles.input, error ? styles.inputError : null]}
+              placeholder={t(selectedLanguage, 'enterFullName')}
+              placeholderTextColor={minimal.inkTertiary}
+              value={name}
+              onChangeText={text => {
+                setName(text);
+                setError('');
+              }}
+              autoCapitalize="words"
+            />
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          </View>
 
-                {/* Mic Voice Prompt */}
-                <Pressable
-                  style={[styles.micButton, isListening && styles.micButtonListening]}
-                  onPress={speakWelcome}
-                  onLongPress={handleVoiceNameInput}
-                >
-                  <Text style={styles.micIcon}>🎙️</Text>
-                  <Text style={styles.micText}>
-                    {isListening
-                      ? t(selectedLanguage, 'voiceListeningNow')
-                      : t(selectedLanguage, 'tapToHear')}
-                  </Text>
-                </Pressable>
-
-                {/* Input Container */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'yourName')}</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t(selectedLanguage, 'enterFullName')}
-                    placeholderTextColor={colors.faint}
-                    value={name}
-                    onChangeText={(text) => {
-                      setName(text);
-                      setError('');
-                    }}
-                    autoCapitalize="words"
-                  />
-                  {error ? <Text style={styles.errorText}>{error}</Text> : null}
-                </View>
-
-                {/* Continue CTA */}
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.continueButton,
-                    pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
-                    !name.trim() && styles.continueButtonDisabled,
-                  ]}
-                  onPress={handleContinue}
-                  disabled={!name.trim()}
-                >
-                  <Text style={styles.continueButtonText}>{t(selectedLanguage, 'continue')} →</Text>
-                </Pressable>
-
-                <Text style={styles.infoText}>
-                  {t(selectedLanguage, 'onboardingInfo')}
-                </Text>
-              </View>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ImageBackground>
+          {/* Pinned Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.infoText}>
+              {t(selectedLanguage, 'onboardingInfo')}
+            </Text>
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+                isDisabled && styles.continueButtonDisabled,
+                pressed && !isDisabled && styles.buttonPressed,
+              ]}
+              onPress={handleContinue}
+              disabled={isDisabled}
+            >
+              <Text
+                style={[
+                  styles.continueButtonText,
+                  isDisabled && styles.continueButtonTextDisabled,
+                ]}
+              >
+                {t(selectedLanguage, 'continue')}
+              </Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -187,189 +198,135 @@ export default function OnboardingNameScreen({ selectedLanguage, onNext }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.45)',
-  },
-  overlayBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '65%',
-    backgroundColor: 'rgba(5, 18, 9, 0.75)',
+    backgroundColor: minimal.bg,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: 30,
-  },
-  progressContainer: {
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.lg,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 28,
   },
   progressBar: {
-    height: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 16,
+  },
+  progressSegment: {
+    flex: 1,
+    height: 3,
     borderRadius: 2,
-    marginBottom: 8,
+    backgroundColor: minimal.border,
   },
-  progressFill: {
-    height: 4,
-    backgroundColor: colors.emerald,
-    borderRadius: 2,
+  progressSegmentActive: {
+    backgroundColor: minimal.accent,
   },
-  progressText: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  glassSheet: {
-    marginHorizontal: spacing.xl,
-    borderRadius: radii.xl + 6,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    backgroundColor: 'rgba(10, 24, 15, 0.94)',
-  },
-  glassInner: {
-    paddingHorizontal: spacing.xxl,
-    paddingTop: 16,
-    paddingBottom: spacing.xxl,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignSelf: 'center',
-    marginBottom: spacing.lg,
-  },
-  iconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.xl,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-  },
-  icon: {
-    fontSize: 28,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    textAlign: 'center',
-    marginBottom: 6,
-    letterSpacing: -0.4,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: colors.muted,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: spacing.lg,
-    paddingHorizontal: spacing.sm,
-  },
-  micButton: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    borderRadius: radii.full,
-    alignSelf: 'center',
-    marginBottom: spacing.xl,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'space-between',
+    marginBottom: 28,
   },
-  micButtonListening: {
-    borderColor: colors.coral,
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
-  },
-  micIcon: {
-    fontSize: 14,
-  },
-  micText: {
-    color: colors.inkSecondary,
+  stepText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
+    color: minimal.inkTertiary,
+  },
+  voiceButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: minimal.radii.sm,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
+  },
+  voiceButtonListening: {
+    borderColor: minimal.danger,
+    backgroundColor: minimal.dangerSoft,
+  },
+  voiceButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkSecondary,
+  },
+  voiceButtonTextListening: {
+    color: minimal.danger,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: minimal.ink,
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: minimal.inkSecondary,
+    marginBottom: 28,
   },
   inputContainer: {
-    marginBottom: spacing.lg,
+    marginBottom: 16,
   },
   inputLabel: {
-    color: colors.emerald,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 8,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
+    color: minimal.inkSecondary,
+    marginBottom: 8,
   },
   input: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.md,
+    height: 54,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: minimal.border,
     paddingHorizontal: 16,
-    paddingVertical: 14,
     fontSize: 16,
-    color: '#ffffff',
-    fontWeight: '700',
+    fontWeight: '600',
+    color: minimal.ink,
+  },
+  inputError: {
+    borderColor: minimal.danger,
   },
   errorText: {
-    color: colors.coral,
-    fontSize: 11,
+    color: minimal.danger,
+    fontSize: 13,
     fontWeight: '600',
-    marginTop: 6,
+    marginTop: 8,
   },
-  continueButton: {
-    backgroundColor: '#1b6334',
-    paddingVertical: 15,
-    borderRadius: radii.full,
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
-    shadowColor: colors.emerald,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  continueButtonDisabled: {
-    opacity: 0.5,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  continueButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+  footer: {
+    marginTop: 'auto',
+    paddingTop: 24,
   },
   infoText: {
-    color: colors.faint,
-    fontSize: 11,
-    textAlign: 'center',
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
+    color: minimal.inkTertiary,
+    marginBottom: 14,
+  },
+  continueButton: {
+    height: 54,
+    borderRadius: minimal.radii.lg,
+    backgroundColor: minimal.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  continueButtonDisabled: {
+    backgroundColor: minimal.disabledBg,
+  },
+  continueButtonText: {
+    color: minimal.accentInk,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  continueButtonTextDisabled: {
+    color: minimal.disabledInk,
+  },
+  buttonPressed: {
+    opacity: 0.88,
   },
 });

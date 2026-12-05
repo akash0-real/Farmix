@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -20,58 +19,86 @@ import {
   extractDigitsFromSpeech,
   startVoiceSession,
 } from '../../services/voiceAssistantService';
+import { minimal } from '../../theme/theme';
 
-const farmImage = require('../../assests/images/field.jpg');
-
-export default function OnboardingFarmScreen({ selectedLanguage, onComplete, onBack }) {
+export default function OnboardingFarmScreen({
+  selectedLanguage,
+  onComplete,
+  onBack,
+}) {
   const { finishOnboarding, onboardingData } = useUser();
   const [farmSize, setFarmSize] = useState(onboardingData.farmSize || '');
   const [farmType, setFarmType] = useState(onboardingData.farmType || '');
-  const [selectedCrops, setSelectedCrops] = useState(onboardingData.crops || []);
+  const [selectedCrops, setSelectedCrops] = useState(
+    onboardingData.crops || [],
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [isListening, setIsListening] = useState(false);
 
-  const speakInSelectedLanguage = (message) => {
+  const speakInSelectedLanguage = message => {
     const ttsCode = getTtsCode(selectedLanguage);
     Tts.setDefaultLanguage(ttsCode);
     Tts.stop();
     Tts.speak(message);
   };
 
-  const getFarmMessage = () => (
-    `${t(selectedLanguage, 'farmDetailsTitle')}. ${t(selectedLanguage, 'farmDetailsSubtitle')}`
-  );
+  const getFarmMessage = () =>
+    `${t(selectedLanguage, 'farmDetailsTitle')}. ${t(
+      selectedLanguage,
+      'farmDetailsSubtitle',
+    )}`;
 
   // Translated farm types
-  const FARM_TYPES = useMemo(() => [
-    { id: 'irrigated', label: t(selectedLanguage, 'irrigated'), icon: '💧', desc: t(selectedLanguage, 'irrigatedDesc') },
-    { id: 'rainfed', label: t(selectedLanguage, 'rainfed'), icon: '🌧️', desc: t(selectedLanguage, 'rainfedDesc') },
-    { id: 'mixed', label: t(selectedLanguage, 'mixed'), icon: '🔄', desc: t(selectedLanguage, 'mixedDesc') },
-  ], [selectedLanguage]);
+  const FARM_TYPES = useMemo(
+    () => [
+      {
+        id: 'irrigated',
+        label: t(selectedLanguage, 'irrigated'),
+        desc: t(selectedLanguage, 'irrigatedDesc'),
+      },
+      {
+        id: 'rainfed',
+        label: t(selectedLanguage, 'rainfed'),
+        desc: t(selectedLanguage, 'rainfedDesc'),
+      },
+      {
+        id: 'mixed',
+        label: t(selectedLanguage, 'mixed'),
+        desc: t(selectedLanguage, 'mixedDesc'),
+      },
+    ],
+    [selectedLanguage],
+  );
 
   // Translated crops
-  const COMMON_CROPS = useMemo(() => [
-    { id: 'wheat', label: t(selectedLanguage, 'wheat'), icon: '🌾' },
-    { id: 'rice', label: t(selectedLanguage, 'rice'), icon: '🍚' },
-    { id: 'cotton', label: t(selectedLanguage, 'cotton'), icon: '☁️' },
-    { id: 'sugarcane', label: t(selectedLanguage, 'sugarcane'), icon: '🎋' },
-    { id: 'maize', label: t(selectedLanguage, 'maize'), icon: '🌽' },
-    { id: 'soybean', label: t(selectedLanguage, 'soybean'), icon: '🫘' },
-    { id: 'groundnut', label: t(selectedLanguage, 'groundnut'), icon: '🥜' },
-    { id: 'pulses', label: t(selectedLanguage, 'pulses'), icon: '🫛' },
-    { id: 'vegetables', label: t(selectedLanguage, 'vegetables'), icon: '🥬' },
-    { id: 'fruits', label: t(selectedLanguage, 'fruits'), icon: '🍎' },
-    { id: 'millets', label: t(selectedLanguage, 'millets'), icon: '🌿' },
-    { id: 'other', label: t(selectedLanguage, 'other'), icon: '🌱' },
-  ], [selectedLanguage]);
+  const COMMON_CROPS = useMemo(
+    () => [
+      { id: 'wheat', label: t(selectedLanguage, 'wheat') },
+      { id: 'rice', label: t(selectedLanguage, 'rice') },
+      { id: 'cotton', label: t(selectedLanguage, 'cotton') },
+      { id: 'sugarcane', label: t(selectedLanguage, 'sugarcane') },
+      { id: 'maize', label: t(selectedLanguage, 'maize') },
+      { id: 'soybean', label: t(selectedLanguage, 'soybean') },
+      { id: 'groundnut', label: t(selectedLanguage, 'groundnut') },
+      { id: 'pulses', label: t(selectedLanguage, 'pulses') },
+      { id: 'vegetables', label: t(selectedLanguage, 'vegetables') },
+      { id: 'fruits', label: t(selectedLanguage, 'fruits') },
+      { id: 'millets', label: t(selectedLanguage, 'millets') },
+      { id: 'other', label: t(selectedLanguage, 'other') },
+    ],
+    [selectedLanguage],
+  );
 
   useEffect(() => {
     const message = getFarmMessage();
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       speakInSelectedLanguage(message);
     }, 300);
-    return () => Tts.stop();
+    return () => {
+      clearTimeout(timer);
+      Tts.stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLanguage]);
 
@@ -81,13 +108,12 @@ export default function OnboardingFarmScreen({ selectedLanguage, onComplete, onB
     };
   }, []);
 
-  const toggleCrop = (cropId) => {
+  const toggleCrop = cropId => {
     setSelectedCrops(prev => {
       if (prev.includes(cropId)) {
         return prev.filter(id => id !== cropId);
-      } else {
-        return [...prev, cropId];
       }
+      return [...prev, cropId];
     });
     setError('');
   };
@@ -145,172 +171,197 @@ export default function OnboardingFarmScreen({ selectedLanguage, onComplete, onB
           setIsListening(false);
         },
       });
-    } catch (error) {
+    } catch (err) {
       setIsListening(false);
     }
   };
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayBottom} />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.keyboardView}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* Progress Indicator */}
-            <View style={styles.progressContainer}>
-              <View style={styles.progressBar}>
-                <View style={[styles.progressFill, { width: '100%' }]} />
-              </View>
-              <Text style={styles.progressText}>{t(selectedLanguage, 'farmStep')}</Text>
-            </View>
+          {/* 3-Segment Progress Bar (3/3) */}
+          <View style={styles.progressBar}>
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+          </View>
 
-            {/* Glass Card */}
-            <View style={styles.glassSheet}>
-              <View style={styles.glassInner}>
-                <View style={styles.handle} />
+          {/* Navigation Row */}
+          <View style={styles.navRow}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.backPressable,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={onBack}
+              disabled={loading}
+            >
+              <Text style={styles.backText}>
+                {t(selectedLanguage, 'backArrow')}
+              </Text>
+            </Pressable>
 
-                {/* Icon */}
-                <View style={styles.iconContainer}>
-                  <Text style={styles.icon}>🌾</Text>
-                </View>
+            <Text style={styles.stepText}>
+              {t(selectedLanguage, 'farmStep')}
+            </Text>
 
-                <Text style={styles.title}>{t(selectedLanguage, 'farmDetailsTitle')}</Text>
-                <Text style={styles.subtitle}>
-                  {t(selectedLanguage, 'farmDetailsSubtitle')}
-                </Text>
+            <Pressable
+              style={[
+                styles.voiceButton,
+                isListening && styles.voiceButtonListening,
+              ]}
+              onPress={speakHelp}
+              onLongPress={handleVoiceFarmSizeInput}
+            >
+              <Text
+                style={[
+                  styles.voiceButtonText,
+                  isListening && styles.voiceButtonTextListening,
+                ]}
+              >
+                {isListening
+                  ? t(selectedLanguage, 'voiceListeningNow')
+                  : t(selectedLanguage, 'tapToHear')}
+              </Text>
+            </Pressable>
+          </View>
 
-                {/* Mic Button */}
-                <Pressable
-                  style={[styles.micButton, isListening && styles.micButtonListening]}
-                  onPress={speakHelp}
-                  onLongPress={handleVoiceFarmSizeInput}
-                >
-                  <Text style={styles.micIcon}>🎤</Text>
-                  <Text style={styles.micText}>
-                    {isListening
-                      ? t(selectedLanguage, 'voiceListeningNow')
-                      : t(selectedLanguage, 'tapToHear')}
-                  </Text>
-                </Pressable>
+          {/* Editorial Heading */}
+          <Text style={styles.title}>
+            {t(selectedLanguage, 'farmDetailsTitle')}
+          </Text>
+          <Text style={styles.subtitle}>
+            {t(selectedLanguage, 'farmDetailsSubtitle')}
+          </Text>
 
-                {/* Farm Size Input */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'farmSizeLabel')}</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t(selectedLanguage, 'farmSizePlaceholder')}
-                    placeholderTextColor="rgba(255,255,255,0.4)"
-                    value={farmSize}
-                    onChangeText={(text) => {
-                      setFarmSize(text);
+          {/* Section 1: Farm Size */}
+          <View style={styles.section}>
+            <Text style={styles.inputLabel}>
+              {t(selectedLanguage, 'farmSizeLabel')}
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder={t(selectedLanguage, 'farmSizePlaceholder')}
+              placeholderTextColor={minimal.inkTertiary}
+              value={farmSize}
+              onChangeText={text => {
+                setFarmSize(text);
+                setError('');
+              }}
+              keyboardType="decimal-pad"
+            />
+          </View>
+
+          {/* Section 2: Farm Type */}
+          <View style={styles.section}>
+            <Text style={styles.inputLabel}>
+              {t(selectedLanguage, 'farmTypeLabel')}
+            </Text>
+            <View style={styles.farmTypeList}>
+              {FARM_TYPES.map(type => {
+                const isActive = farmType === type.id;
+                return (
+                  <Pressable
+                    key={type.id}
+                    style={[
+                      styles.farmTypeRow,
+                      isActive && styles.farmTypeRowActive,
+                    ]}
+                    onPress={() => {
+                      setFarmType(type.id);
                       setError('');
                     }}
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-
-                {/* Farm Type Selection */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'farmTypeLabel')}</Text>
-                  <View style={styles.farmTypeRow}>
-                    {FARM_TYPES.map((type) => (
-                      <Pressable
-                        key={type.id}
+                  >
+                    <View style={styles.farmTypeCopy}>
+                      <Text
                         style={[
-                          styles.farmTypeCard,
-                          farmType === type.id && styles.farmTypeCardActive,
-                        ]}
-                        onPress={() => {
-                          setFarmType(type.id);
-                          setError('');
-                        }}
-                      >
-                        <Text style={styles.farmTypeIcon}>{type.icon}</Text>
-                        <Text style={[
                           styles.farmTypeLabel,
-                          farmType === type.id && styles.farmTypeLabelActive,
-                        ]}>
-                          {type.label}
-                        </Text>
-                        <Text style={styles.farmTypeDesc}>{type.desc}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-
-                {/* Crops Selection */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'cropsLabel')}</Text>
-                  <View style={styles.cropsGrid}>
-                    {COMMON_CROPS.map((crop) => {
-                      const isSelected = selectedCrops.includes(crop.id);
-                      return (
-                        <Pressable
-                          key={crop.id}
-                          style={[
-                            styles.cropChip,
-                            isSelected && styles.cropChipActive,
-                          ]}
-                          onPress={() => toggleCrop(crop.id)}
-                        >
-                          <Text style={styles.cropIcon}>{crop.icon}</Text>
-                          <Text style={[
-                            styles.cropLabel,
-                            isSelected && styles.cropLabelActive,
-                          ]}>
-                            {crop.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-                {/* Buttons */}
-                <View style={styles.buttonRow}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.backButton,
-                      pressed && styles.buttonPressed,
-                    ]}
-                    onPress={onBack}
-                    disabled={loading}
-                  >
-                    <Text style={styles.backButtonText}>{t(selectedLanguage, 'backArrow')}</Text>
+                          isActive && styles.farmTypeLabelActive,
+                        ]}
+                      >
+                        {type.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.farmTypeDesc,
+                          isActive && styles.farmTypeDescActive,
+                        ]}
+                      >
+                        {type.desc}
+                      </Text>
+                    </View>
+                    {isActive ? (
+                      <Text style={styles.farmTypeCheck}>✓</Text>
+                    ) : null}
                   </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.completeButton,
-                      pressed && styles.buttonPressed,
-                      loading && styles.completeButtonLoading,
-                    ]}
-                    onPress={handleComplete}
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                      <Text style={styles.completeButtonText}>{t(selectedLanguage, 'completeSetup')}</Text>
-                    )}
-                  </Pressable>
-                </View>
-              </View>
+                );
+              })}
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </ImageBackground>
+          </View>
+
+          {/* Section 3: Primary Crops */}
+          <View style={styles.section}>
+            <Text style={styles.inputLabel}>
+              {t(selectedLanguage, 'cropsLabel')}
+            </Text>
+            <View style={styles.cropsGrid}>
+              {COMMON_CROPS.map(crop => {
+                const isSelected = selectedCrops.includes(crop.id);
+                return (
+                  <Pressable
+                    key={crop.id}
+                    style={[
+                      styles.cropTile,
+                      isSelected && styles.cropTileActive,
+                    ]}
+                    onPress={() => toggleCrop(crop.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.cropLabel,
+                        isSelected && styles.cropLabelActive,
+                      ]}
+                    >
+                      {crop.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {/* Bottom Complete Button */}
+          <View style={styles.footer}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.completeButton,
+                loading && styles.completeButtonLoading,
+                pressed && !loading && styles.buttonPressed,
+              ]}
+              onPress={handleComplete}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={minimal.accentInk} size="small" />
+              ) : (
+                <Text style={styles.completeButtonText}>
+                  {t(selectedLanguage, 'completeSetup')}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -318,281 +369,205 @@ export default function OnboardingFarmScreen({ selectedLanguage, onComplete, onB
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#0d3320',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 20, 10, 0.75)',
-  },
-  overlayBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '50%',
-    backgroundColor: 'rgba(5, 25, 12, 0.5)',
+    backgroundColor: minimal.bg,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingVertical: 30,
-  },
-
-  // Progress
-  progressContainer: {
     paddingHorizontal: 24,
-    marginBottom: 20,
+    paddingTop: 16,
+    paddingBottom: 28,
   },
   progressBar: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 2,
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: 4,
-    backgroundColor: '#34d399',
-    borderRadius: 2,
-  },
-  progressText: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  // Glass Sheet
-  glassSheet: {
-    marginHorizontal: 20,
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.15)',
-  },
-  glassInner: {
-    backgroundColor: 'rgba(8, 28, 15, 0.85)',
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 24,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 6,
     marginBottom: 16,
   },
-
-  // Icon
-  iconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: 'rgba(126, 255, 138, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(126, 255, 138, 0.25)',
+  progressSegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: minimal.border,
   },
-  icon: {
-    fontSize: 28,
+  progressSegmentActive: {
+    backgroundColor: minimal.accent,
   },
-
-  // Text
-  title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#fff',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.65)',
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 14,
-    paddingHorizontal: 10,
-  },
-
-  // Mic Button
-  micButton: {
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    alignSelf: 'center',
-    marginBottom: 16,
-    gap: 5,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    justifyContent: 'space-between',
+    marginBottom: 24,
   },
-  micButtonListening: {
-    borderColor: 'rgba(255,107,107,0.45)',
-    backgroundColor: 'rgba(255,107,107,0.15)',
+  backPressable: {
+    paddingVertical: 4,
+    paddingRight: 8,
   },
-  micIcon: {
-    fontSize: 12,
-  },
-  micText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 11,
+  backText: {
+    fontSize: 15,
     fontWeight: '600',
+    color: minimal.ink,
   },
-
-  // Input
-  inputContainer: {
-    marginBottom: 16,
+  stepText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkTertiary,
+  },
+  voiceButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: minimal.radii.sm,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
+  },
+  voiceButtonListening: {
+    borderColor: minimal.danger,
+    backgroundColor: minimal.dangerSoft,
+  },
+  voiceButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkSecondary,
+  },
+  voiceButtonTextListening: {
+    color: minimal.danger,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: minimal.ink,
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: minimal.inkSecondary,
+    marginBottom: 24,
+  },
+  section: {
+    marginBottom: 22,
   },
   inputLabel: {
-    color: '#7eff8a',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: minimal.inkSecondary,
     marginBottom: 8,
   },
   input: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
+    height: 52,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderColor: minimal.border,
+    paddingHorizontal: 16,
     fontSize: 16,
-    color: '#fff',
     fontWeight: '600',
+    color: minimal.ink,
   },
-  errorText: {
-    color: '#ff6b6b',
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-
-  // Farm Type
-  farmTypeRow: {
-    flexDirection: 'row',
+  farmTypeList: {
     gap: 10,
   },
-  farmTypeCard: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 14,
-    padding: 12,
+  farmTypeRow: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.md,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: minimal.border,
+    padding: 14,
   },
-  farmTypeCardActive: {
-    backgroundColor: 'rgba(126, 255, 138, 0.12)',
-    borderColor: 'rgba(126, 255, 138, 0.35)',
+  farmTypeRowActive: {
+    backgroundColor: minimal.accentSoft,
+    borderColor: minimal.accent,
+    borderWidth: 1.5,
   },
-  farmTypeIcon: {
-    fontSize: 22,
-    marginBottom: 6,
+  farmTypeCopy: {
+    flex: 1,
+    paddingRight: 12,
   },
   farmTypeLabel: {
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '700',
-    color: 'rgba(255,255,255,0.8)',
+    color: minimal.ink,
     marginBottom: 2,
   },
   farmTypeLabelActive: {
-    color: '#7eff8a',
+    color: minimal.accent,
   },
   farmTypeDesc: {
-    fontSize: 9,
-    color: 'rgba(255,255,255,0.45)',
-    textAlign: 'center',
+    fontSize: 13,
+    color: minimal.inkSecondary,
   },
-
-  // Crops Grid
+  farmTypeDescActive: {
+    color: minimal.ink,
+  },
+  farmTypeCheck: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: minimal.accent,
+  },
   cropsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  cropChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+  cropTile: {
+    width: '31.5%',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: minimal.radii.md,
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    gap: 6,
+    borderColor: minimal.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cropChipActive: {
-    backgroundColor: 'rgba(126, 255, 138, 0.15)',
-    borderColor: 'rgba(126, 255, 138, 0.35)',
-  },
-  cropIcon: {
-    fontSize: 14,
+  cropTileActive: {
+    backgroundColor: minimal.ink,
+    borderColor: minimal.ink,
   },
   cropLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.7)',
+    color: minimal.ink,
+    textAlign: 'center',
   },
   cropLabelActive: {
-    color: '#7eff8a',
-  },
-
-  // Buttons
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  backButton: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingVertical: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-  },
-  backButtonText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 14,
+    color: minimal.accentInk,
     fontWeight: '700',
   },
+  errorText: {
+    color: minimal.danger,
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  footer: {
+    marginTop: 'auto',
+    paddingTop: 12,
+  },
   completeButton: {
-    flex: 2,
-    backgroundColor: '#1b6334',
-    paddingVertical: 14,
-    borderRadius: 999,
+    height: 54,
+    borderRadius: minimal.radii.lg,
+    backgroundColor: minimal.accent,
     alignItems: 'center',
-    shadowColor: '#34d399',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+    justifyContent: 'center',
   },
   completeButtonLoading: {
     opacity: 0.8,
   },
   completeButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '800',
+    color: minimal.accentInk,
+    fontSize: 16,
+    fontWeight: '700',
   },
   buttonPressed: {
-    opacity: 0.9,
+    opacity: 0.88,
   },
 });

@@ -9,6 +9,7 @@ import OnboardingLocationScreen from './src/screens/onboarding/OnboardingLocatio
 import OnboardingFarmScreen from './src/screens/onboarding/OnboardingFarmScreen';
 import { UserProvider, useUser } from './src/context/UserContext';
 import { signOut } from './src/services/firebaseService';
+import { minimal } from './src/theme/theme';
 
 type Screen = 'preLogin' | 'login' | 'onboarding1' | 'onboarding2' | 'onboarding3' | 'app';
 
@@ -42,11 +43,13 @@ function AppContent() {
     }
   }, [isAuthenticated, selectedLanguage, setLanguage, user.language]);
 
+  const isAuthOrOnboarding = screen !== 'app';
+
   // Show loading screen while checking auth state
   if (isLoading && isAuthenticated) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#34d399" />
+        <ActivityIndicator size="large" color={minimal.accent} />
       </View>
     );
   }
@@ -74,11 +77,11 @@ function AppContent() {
   return (
     <>
       <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
+        barStyle={isAuthOrOnboarding ? 'dark-content' : 'light-content'}
+        backgroundColor={isAuthOrOnboarding ? minimal.bg : 'transparent'}
         translucent
       />
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, isAuthOrOnboarding && styles.safeAreaLight]}>
         {screen === 'preLogin' ? (
           <PreLoginScreen
             selectedLanguage={selectedLanguage}
@@ -135,11 +138,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#08120b',
   },
+  safeAreaLight: {
+    backgroundColor: minimal.bg,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#08120b',
+    backgroundColor: minimal.bg,
   },
 });
 

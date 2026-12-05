@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TextInput,
   Pressable,
-  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,8 +18,7 @@ import {
   destroyVoiceSession,
   startVoiceSession,
 } from '../../services/voiceAssistantService';
-
-const farmImage = require('../../assests/images/field.jpg');
+import { minimal } from '../../theme/theme';
 
 const INDIAN_STATES = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -420,10 +418,13 @@ export default function OnboardingLocationScreen({ selectedLanguage, onNext, onB
 
   useEffect(() => {
     const message = getLocationMessage();
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       speakInSelectedLanguage(message);
     }, 300);
-    return () => Tts.stop();
+    return () => {
+      clearTimeout(timer);
+      Tts.stop();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLanguage]);
 
@@ -486,162 +487,183 @@ export default function OnboardingLocationScreen({ selectedLanguage, onNext, onB
           setIsListening(false);
         },
       });
-    } catch (error) {
+    } catch (err) {
       setIsListening(false);
     }
   };
 
+  const isDisabled = !village.trim() || !district.trim() || !state;
+
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayBottom} />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.keyboardView}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardView}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* Progress Indicator */}
-            <View style={styles.progressContainer}>
-              <View style={styles.progressBar}>
-                <View style={[styles.progressFill, { width: '66%' }]} />
-              </View>
-              <Text style={styles.progressText}>{t(selectedLanguage, 'locationStep')}</Text>
-            </View>
+          {/* 3-Segment Progress Bar (2/3) */}
+          <View style={styles.progressBar}>
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+            <View style={[styles.progressSegment, styles.progressSegmentActive]} />
+            <View style={styles.progressSegment} />
+          </View>
 
-            {/* Glass Card */}
-            <View style={styles.glassSheet}>
-              <View style={styles.glassInner}>
-                <View style={styles.handle} />
-
-                {/* Icon */}
-                <View style={styles.iconContainer}>
-                  <Text style={styles.icon}>📍</Text>
-                </View>
-
-                <Text style={styles.title}>{t(selectedLanguage, 'locationTitle')}</Text>
-                <Text style={styles.subtitle}>
-                  {t(selectedLanguage, 'locationSubtitle')}
-                </Text>
-
-                {/* Mic Button */}
-                <Pressable
-                  style={[styles.micButton, isListening && styles.micButtonListening]}
-                  onPress={speakHelp}
-                  onLongPress={handleVoiceLocationInput}
-                >
-                  <Text style={styles.micIcon}>🎤</Text>
-                  <Text style={styles.micText}>
-                    {isListening
-                      ? t(selectedLanguage, 'voiceListeningNow')
-                      : t(selectedLanguage, 'tapToHear')}
-                  </Text>
-                </Pressable>
-
-                {/* Village Input */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'villageLabel')}</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t(selectedLanguage, 'villagePlaceholder')}
-                    placeholderTextColor="rgba(255,255,255,0.4)"
-                    value={village}
-                    onChangeText={(text) => {
-                      setVillage(text);
-                      setError('');
-                    }}
-                    autoCapitalize="words"
-                  />
-                </View>
-
-                {/* District Input */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'districtLabel')}</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t(selectedLanguage, 'districtPlaceholder')}
-                    placeholderTextColor="rgba(255,255,255,0.4)"
-                    value={district}
-                    onChangeText={(text) => {
-                      setDistrict(text);
-                      setError('');
-                    }}
-                    autoCapitalize="words"
-                  />
-                </View>
-
-                {/* State Picker */}
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t(selectedLanguage, 'stateLabel')}</Text>
-                  <TouchableOpacity
-                    style={styles.pickerButton}
-                    onPress={() => setShowStatePicker(true)}
-                    activeOpacity={0.85}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={state ? styles.pickerText : styles.pickerPlaceholder}>
-                      {state ? getLocalizedStateName(state) : t(selectedLanguage, 'statePlaceholder')}
-                    </Text>
-                    <Text style={styles.pickerArrow}>▼</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-                {/* Buttons */}
-                <View style={styles.buttonRow}>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.backButton,
-                      pressed && styles.buttonPressed,
-                    ]}
-                    onPress={onBack}
-                  >
-                    <Text style={styles.backButtonText}>{t(selectedLanguage, 'backArrow')}</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.continueButton,
-                      pressed && styles.buttonPressed,
-                      (!village.trim() || !district.trim() || !state) && styles.continueButtonDisabled,
-                    ]}
-                    onPress={handleContinue}
-                    disabled={!village.trim() || !district.trim() || !state}
-                  >
-                    <Text style={styles.continueButtonText}>{t(selectedLanguage, 'continue')}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-
-        {/* State Picker Sheet */}
-        {showStatePicker ? (
-          <View style={styles.modalOverlay}>
+          {/* Navigation Row */}
+          <View style={styles.navRow}>
             <Pressable
-              style={styles.modalBackdrop}
-              onPress={() => setShowStatePicker(false)}
-            />
-            <View style={styles.modalContent}>
-              <View style={styles.modalHandle} />
-              <Text style={styles.modalTitle}>{t(selectedLanguage, 'selectState')}</Text>
-              <ScrollView
-                style={styles.stateList}
-                showsVerticalScrollIndicator={false}
+              style={({ pressed }) => [
+                styles.backPressable,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={onBack}
+            >
+              <Text style={styles.backText}>
+                {t(selectedLanguage, 'backArrow')}
+              </Text>
+            </Pressable>
+
+            <Text style={styles.stepText}>
+              {t(selectedLanguage, 'locationStep')}
+            </Text>
+
+            <Pressable
+              style={[
+                styles.voiceButton,
+                isListening && styles.voiceButtonListening,
+              ]}
+              onPress={speakHelp}
+              onLongPress={handleVoiceLocationInput}
+            >
+              <Text
+                style={[
+                  styles.voiceButtonText,
+                  isListening && styles.voiceButtonTextListening,
+                ]}
               >
-                {INDIAN_STATES.map(item => (
+                {isListening
+                  ? t(selectedLanguage, 'voiceListeningNow')
+                  : t(selectedLanguage, 'tapToHear')}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Editorial Heading */}
+          <Text style={styles.title}>
+            {t(selectedLanguage, 'locationTitle')}
+          </Text>
+          <Text style={styles.subtitle}>
+            {t(selectedLanguage, 'locationSubtitle')}
+          </Text>
+
+          {/* Stacked Fields */}
+          <View style={styles.fieldsStack}>
+            <View>
+              <Text style={styles.inputLabel}>
+                {t(selectedLanguage, 'villageLabel')}
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder={t(selectedLanguage, 'villagePlaceholder')}
+                placeholderTextColor={minimal.inkTertiary}
+                value={village}
+                onChangeText={text => {
+                  setVillage(text);
+                  setError('');
+                }}
+                autoCapitalize="words"
+              />
+            </View>
+
+            <View>
+              <Text style={styles.inputLabel}>
+                {t(selectedLanguage, 'districtLabel')}
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder={t(selectedLanguage, 'districtPlaceholder')}
+                placeholderTextColor={minimal.inkTertiary}
+                value={district}
+                onChangeText={text => {
+                  setDistrict(text);
+                  setError('');
+                }}
+                autoCapitalize="words"
+              />
+            </View>
+
+            <View>
+              <Text style={styles.inputLabel}>
+                {t(selectedLanguage, 'stateLabel')}
+              </Text>
+              <TouchableOpacity
+                style={styles.pickerButton}
+                onPress={() => setShowStatePicker(true)}
+                activeOpacity={0.85}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={state ? styles.pickerText : styles.pickerPlaceholder}>
+                  {state
+                    ? getLocalizedStateName(state)
+                    : t(selectedLanguage, 'statePlaceholder')}
+                </Text>
+                <Text style={styles.pickerArrow}>▾</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {/* Bottom Continue Button */}
+          <View style={styles.footer}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.continueButton,
+                isDisabled && styles.continueButtonDisabled,
+                pressed && !isDisabled && styles.buttonPressed,
+              ]}
+              onPress={handleContinue}
+              disabled={isDisabled}
+            >
+              <Text
+                style={[
+                  styles.continueButtonText,
+                  isDisabled && styles.continueButtonTextDisabled,
+                ]}
+              >
+                {t(selectedLanguage, 'continue')}
+              </Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* State Picker Sheet */}
+      {showStatePicker ? (
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setShowStatePicker(false)}
+          />
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>
+              {t(selectedLanguage, 'selectState')}
+            </Text>
+            <ScrollView
+              style={styles.stateList}
+              showsVerticalScrollIndicator={false}
+            >
+              {INDIAN_STATES.map(item => {
+                const isSelected = state === item;
+                return (
                   <Pressable
                     key={item}
                     style={[
                       styles.stateItem,
-                      state === item && styles.stateItemActive,
+                      isSelected && styles.stateItemActive,
                     ]}
                     onPress={() => {
                       setState(item);
@@ -652,25 +674,32 @@ export default function OnboardingLocationScreen({ selectedLanguage, onNext, onB
                     <Text
                       style={[
                         styles.stateItemText,
-                        state === item && styles.stateItemTextActive,
+                        isSelected && styles.stateItemTextActive,
                       ]}
                     >
                       {getLocalizedStateName(item)}
                     </Text>
-                    {state === item && <Text style={styles.checkMark}>✓</Text>}
+                    {isSelected ? (
+                      <Text style={styles.checkMark}>✓</Text>
+                    ) : null}
                   </Pressable>
-                ))}
-              </ScrollView>
-              <Pressable
-                style={styles.modalCloseButton}
-                onPress={() => setShowStatePicker(false)}
-              >
-                <Text style={styles.modalCloseText}>{t(selectedLanguage, 'close')}</Text>
-              </Pressable>
-            </View>
+                );
+              })}
+            </ScrollView>
+            <Pressable
+              style={({ pressed }) => [
+                styles.modalCloseButton,
+                pressed && styles.buttonPressed,
+              ]}
+              onPress={() => setShowStatePicker(false)}
+            >
+              <Text style={styles.modalCloseText}>
+                {t(selectedLanguage, 'close')}
+              </Text>
+            </Pressable>
           </View>
-        ) : null}
-      </ImageBackground>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -678,245 +707,163 @@ export default function OnboardingLocationScreen({ selectedLanguage, onNext, onB
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#0d3320',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 20, 10, 0.75)',
-  },
-  overlayBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '50%',
-    backgroundColor: 'rgba(5, 25, 12, 0.5)',
+    backgroundColor: minimal.bg,
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-
-  // Progress
-  progressContainer: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  progressBar: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 2,
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: 4,
-    backgroundColor: '#34d399',
-    borderRadius: 2,
-  },
-  progressText: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  // Glass Sheet
-  glassSheet: {
-    marginHorizontal: 20,
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.15)',
-  },
-  glassInner: {
-    backgroundColor: 'rgba(8, 28, 15, 0.85)',
     paddingHorizontal: 24,
     paddingTop: 16,
     paddingBottom: 28,
   },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
-
-  // Icon
-  iconContainer: {
-    width: 70,
-    height: 70,
-    borderRadius: 24,
-    backgroundColor: 'rgba(126, 255, 138, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(126, 255, 138, 0.25)',
-  },
-  icon: {
-    fontSize: 32,
-  },
-
-  // Text
-  title: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#fff',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.65)',
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 16,
-    paddingHorizontal: 10,
-  },
-
-  // Mic Button
-  micButton: {
+  progressBar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    alignSelf: 'center',
-    marginBottom: 20,
     gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    marginBottom: 16,
   },
-  micButtonListening: {
-    borderColor: 'rgba(255,107,107,0.45)',
-    backgroundColor: 'rgba(255,107,107,0.15)',
+  progressSegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: minimal.border,
   },
-  micIcon: {
-    fontSize: 14,
+  progressSegmentActive: {
+    backgroundColor: minimal.accent,
   },
-  micText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-
-  // Input
-  inputContainer: {
-    marginBottom: 14,
-  },
-  inputLabel: {
-    color: '#7eff8a',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#fff',
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#ff6b6b',
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-
-  // Picker
-  pickerButton: {
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
+    marginBottom: 24,
+  },
+  backPressable: {
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  backText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: minimal.ink,
+  },
+  stepText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkTertiary,
+  },
+  voiceButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: minimal.radii.sm,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
+  },
+  voiceButtonListening: {
+    borderColor: minimal.danger,
+    backgroundColor: minimal.dangerSoft,
+  },
+  voiceButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.inkSecondary,
+  },
+  voiceButtonTextListening: {
+    color: minimal.danger,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: minimal.ink,
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: minimal.inkSecondary,
+    marginBottom: 24,
+  },
+  fieldsStack: {
+    gap: 18,
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: minimal.inkSecondary,
+    marginBottom: 8,
+  },
+  input: {
+    height: 52,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    fontWeight: '600',
+    color: minimal.ink,
+  },
+  pickerButton: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingHorizontal: 16,
   },
   pickerText: {
     fontSize: 16,
-    color: '#fff',
+    color: minimal.ink,
     fontWeight: '600',
   },
   pickerPlaceholder: {
     fontSize: 16,
-    color: 'rgba(255,255,255,0.4)',
+    color: minimal.inkTertiary,
     fontWeight: '600',
   },
   pickerArrow: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 12,
+    color: minimal.inkSecondary,
+    fontSize: 14,
+    fontWeight: '600',
   },
-
-  // Buttons
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
+  errorText: {
+    color: minimal.danger,
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 12,
   },
-  backButton: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingVertical: 14,
-    borderRadius: 999,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-  },
-  backButtonText: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 15,
-    fontWeight: '700',
+  footer: {
+    marginTop: 'auto',
+    paddingTop: 24,
   },
   continueButton: {
-    flex: 2,
-    backgroundColor: '#1b6334',
-    paddingVertical: 14,
-    borderRadius: 999,
+    height: 54,
+    borderRadius: minimal.radii.lg,
+    backgroundColor: minimal.ink,
     alignItems: 'center',
-    shadowColor: '#34d399',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+    justifyContent: 'center',
   },
   continueButtonDisabled: {
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    shadowOpacity: 0,
-    elevation: 0,
+    backgroundColor: minimal.disabledBg,
   },
   continueButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '800',
+    color: minimal.accentInk,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  continueButtonTextDisabled: {
+    color: minimal.disabledInk,
   },
   buttonPressed: {
-    opacity: 0.9,
+    opacity: 0.88,
   },
-
-  // Modal
   modalOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 50,
@@ -924,78 +871,66 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(20, 24, 21, 0.45)',
   },
   modalContent: {
-    backgroundColor: '#0c1a11',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: minimal.surface,
+    borderTopLeftRadius: minimal.radii.sheet,
+    borderTopRightRadius: minimal.radii.sheet,
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 30,
-    maxHeight: '70%',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    borderBottomWidth: 0,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignSelf: 'center',
-    marginBottom: 16,
+    paddingTop: 20,
+    paddingBottom: 28,
+    maxHeight: '72%',
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '900',
-    color: '#fff',
-    textAlign: 'center',
-    marginBottom: 16,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    color: minimal.ink,
+    marginBottom: 14,
   },
   stateList: {
-    maxHeight: 350,
+    maxHeight: 360,
   },
   stateItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 6,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: minimal.surfaceMuted,
   },
   stateItemActive: {
-    backgroundColor: 'rgba(126, 255, 138, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(126, 255, 138, 0.3)',
+    backgroundColor: minimal.accentSoft,
   },
   stateItemText: {
     fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
-    fontWeight: '600',
+    color: minimal.ink,
+    fontWeight: '500',
   },
   stateItemTextActive: {
-    color: '#7eff8a',
+    color: minimal.accent,
+    fontWeight: '700',
   },
   checkMark: {
-    color: '#7eff8a',
+    color: minimal.accent,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   modalCloseButton: {
-    marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingVertical: 14,
-    borderRadius: 999,
-    alignItems: 'center',
+    marginTop: 14,
+    height: 50,
+    borderRadius: minimal.radii.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderColor: minimal.border,
+    backgroundColor: minimal.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalCloseText: {
-    color: 'rgba(255,255,255,0.8)',
+    color: minimal.ink,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });
