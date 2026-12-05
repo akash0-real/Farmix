@@ -238,6 +238,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: minimal.border,
     backgroundColor: minimal.surface,
@@ -282,6 +283,7 @@ const styles = StyleSheet.create({
     height: 54,
     backgroundColor: minimal.surface,
     borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: minimal.border,
     paddingHorizontal: 16,
@@ -311,6 +313,7 @@ const styles = StyleSheet.create({
   continueButton: {
     height: 54,
     borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     backgroundColor: minimal.ink,
     alignItems: 'center',
     justifyContent: 'center',
