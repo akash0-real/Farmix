@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - name: Build Android JS bundle
         run: |
+          [ -f src/config/localSecrets.js ] || cp src/config/localSecrets.example.js src/config/localSecrets.js
           mkdir -p build
           npx react-native bundle \
             --platform android \
