@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,13 +21,15 @@ import {
   addLessonPoints,
   addVerifiedOutcomePoints,
 } from '../services/rewardsService';
-import { colors, radii, spacing } from '../theme/theme';
-
-const farmImage = require('../assests/images/field.jpg');
+import { minimal } from '../theme/theme';
 
 function formatDate(iso) {
   try {
-    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(iso).toLocaleDateString([], {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   } catch (error) {
     return '';
   }
@@ -45,7 +46,7 @@ export default function CommunityLessonsScreen({ selectedLanguage, onBack }) {
   const [worked, setWorked] = useState('');
   const [crop, setCrop] = useState(user.crops?.[0] || '');
   const [locationName, setLocationName] = useState(
-    [user.district, user.state].filter(Boolean).join(', ') || ''
+    [user.district, user.state].filter(Boolean).join(', ') || '',
   );
 
   const loadLessons = useCallback(async () => {
@@ -92,10 +93,16 @@ export default function CommunityLessonsScreen({ selectedLanguage, onBack }) {
       setProblem('');
       setTried('');
       setWorked('');
-      Alert.alert(t(selectedLanguage, 'communityLessons'), t(selectedLanguage, 'lessonPostedSuccess'));
+      Alert.alert(
+        t(selectedLanguage, 'communityLessons'),
+        t(selectedLanguage, 'lessonPostedSuccess'),
+      );
       await loadLessons();
     } catch (error) {
-      Alert.alert(t(selectedLanguage, 'errorTitle'), error.message || t(selectedLanguage, 'saveFailed'));
+      Alert.alert(
+        t(selectedLanguage, 'errorTitle'),
+        error.message || t(selectedLanguage, 'saveFailed'),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +126,7 @@ export default function CommunityLessonsScreen({ selectedLanguage, onBack }) {
         await addVerifiedOutcomePoints();
         Alert.alert(
           t(selectedLanguage, 'communityLessons'),
-          t(selectedLanguage, 'lessonVerifiedSuccess')
+          t(selectedLanguage, 'lessonVerifiedSuccess'),
         );
       }
     } catch (error) {
@@ -129,173 +136,188 @@ export default function CommunityLessonsScreen({ selectedLanguage, onBack }) {
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.headerRow}>
-            <Pressable style={styles.backBtn} onPress={onBack}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <Pressable
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+              onPress={onBack}
+            >
               <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
             </Pressable>
-          </View>
-
-          <View style={styles.titleSection}>
-            <Text style={styles.title}>🤝 {t(selectedLanguage, 'communityLessons')}</Text>
-            <Text style={styles.subtitle}>{t(selectedLanguage, 'communityLessonsSubtitle')}</Text>
-          </View>
-
-          {/* Form Card */}
-          <View style={styles.formCard}>
-            <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>{t(selectedLanguage, 'shareYourLesson')}</Text>
-              <View style={styles.pointsBadge}>
-                <Text style={styles.pointsText}>+10 POINTS</Text>
-              </View>
-            </View>
-
-            <TextInput
-              style={styles.input}
-              placeholder={t(selectedLanguage, 'lessonCropPlaceholder')}
-              placeholderTextColor={colors.faint}
-              value={cropLabel}
-              onChangeText={value => setCrop(String(value || '').trim().toLowerCase())}
-            />
-
-            <TextInput
-              style={styles.input}
-              placeholder={t(selectedLanguage, 'lessonLocationPlaceholder')}
-              placeholderTextColor={colors.faint}
-              value={locationName}
-              onChangeText={setLocationName}
-            />
-
-            <TextInput
-              style={[styles.input, styles.multilineInput]}
-              placeholder={t(selectedLanguage, 'lessonProblemPlaceholder')}
-              placeholderTextColor={colors.faint}
-              value={problem}
-              onChangeText={setProblem}
-              multiline
-            />
-
-            <TextInput
-              style={[styles.input, styles.multilineInput]}
-              placeholder={t(selectedLanguage, 'lessonTriedPlaceholder')}
-              placeholderTextColor={colors.faint}
-              value={tried}
-              onChangeText={setTried}
-              multiline
-            />
-
-            <TextInput
-              style={[styles.input, styles.multilineInput]}
-              placeholder={t(selectedLanguage, 'lessonWorkedPlaceholder')}
-              placeholderTextColor={colors.faint}
-              value={worked}
-              onChangeText={setWorked}
-              multiline
-            />
 
             <Pressable
-              style={({ pressed }) => [
-                styles.postBtn,
-                submitting && styles.postBtnDisabled,
-                pressed && !submitting && { opacity: 0.9 },
-              ]}
-              onPress={handlePost}
-              disabled={submitting}
+              style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
+              onPress={loadLessons}
             >
-              <Text style={styles.postBtnText}>
-                {submitting ? t(selectedLanguage, 'postingLesson') : t(selectedLanguage, 'postLesson')}
-              </Text>
+              <Text style={styles.headerActionText}>{t(selectedLanguage, 'mandiRefresh')}</Text>
             </Pressable>
           </View>
 
-          <Text style={styles.listHeading}>{t(selectedLanguage, 'recentLessons')}</Text>
+          <Text style={styles.title}>{t(selectedLanguage, 'communityLessons')}</Text>
+          <Text style={styles.subtitle}>{t(selectedLanguage, 'communityLessonsSubtitle')}</Text>
+        </View>
 
-          {loading ? (
-            <Text style={styles.helperText}>{t(selectedLanguage, 'mandiLoading')}</Text>
-          ) : lessons.length === 0 ? (
-            <Text style={styles.helperText}>{t(selectedLanguage, 'lessonNoData')}</Text>
-          ) : (
-            lessons.map(lesson => {
-              const isAuthor = user.uid && lesson.authorId === user.uid;
+        <View style={styles.formCard}>
+          <View style={styles.formHeader}>
+            <Text style={styles.formTitle}>{t(selectedLanguage, 'shareYourLesson')}</Text>
+            <View style={styles.pointsBadge}>
+              <Text style={styles.pointsText}>+10 PTS</Text>
+            </View>
+          </View>
 
-              return (
-                <View key={lesson.id} style={styles.lessonCard}>
-                  <View style={styles.lessonTopRow}>
-                    <View style={styles.authorRow}>
-                      <View style={styles.authorAvatar}>
-                        <Text style={styles.authorAvatarGlyph}>👨‍🌾</Text>
-                      </View>
-                      <View>
-                        <Text style={styles.lessonFarmer}>{lesson.farmerName}</Text>
-                        <Text style={styles.lessonMeta}>
-                          📍 {lesson.locationName} · {formatDate(lesson.createdAt)}
-                        </Text>
-                      </View>
+          <TextInput
+            style={styles.input}
+            placeholder={t(selectedLanguage, 'lessonCropPlaceholder')}
+            placeholderTextColor={minimal.inkTertiary}
+            value={cropLabel}
+            onChangeText={value => setCrop(String(value || '').trim().toLowerCase())}
+          />
+
+          <TextInput
+            style={styles.input}
+            placeholder={t(selectedLanguage, 'lessonLocationPlaceholder')}
+            placeholderTextColor={minimal.inkTertiary}
+            value={locationName}
+            onChangeText={setLocationName}
+          />
+
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            placeholder={t(selectedLanguage, 'lessonProblemPlaceholder')}
+            placeholderTextColor={minimal.inkTertiary}
+            value={problem}
+            onChangeText={setProblem}
+            multiline
+          />
+
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            placeholder={t(selectedLanguage, 'lessonTriedPlaceholder')}
+            placeholderTextColor={minimal.inkTertiary}
+            value={tried}
+            onChangeText={setTried}
+            multiline
+          />
+
+          <TextInput
+            style={[styles.input, styles.multilineInput]}
+            placeholder={t(selectedLanguage, 'lessonWorkedPlaceholder')}
+            placeholderTextColor={minimal.inkTertiary}
+            value={worked}
+            onChangeText={setWorked}
+            multiline
+          />
+
+          <Pressable
+            style={({ pressed }) => [
+              styles.postBtn,
+              submitting && styles.postBtnDisabled,
+              pressed && !submitting && styles.pressed,
+            ]}
+            onPress={handlePost}
+            disabled={submitting}
+          >
+            <Text
+              style={[
+                styles.postBtnText,
+                submitting && styles.postBtnTextDisabled,
+              ]}
+            >
+              {submitting
+                ? t(selectedLanguage, 'postingLesson')
+                : t(selectedLanguage, 'postLesson')}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.listHeading}>{t(selectedLanguage, 'recentLessons')}</Text>
+
+        {loading ? (
+          <Text style={styles.helperText}>{t(selectedLanguage, 'mandiLoading')}</Text>
+        ) : lessons.length === 0 ? (
+          <Text style={styles.helperText}>{t(selectedLanguage, 'lessonNoData')}</Text>
+        ) : (
+          lessons.map(lesson => {
+            const isAuthor = user.uid && lesson.authorId === user.uid;
+            const authorInitial = (lesson.farmerName || 'F').trim().charAt(0).toUpperCase();
+
+            return (
+              <View key={lesson.id} style={styles.lessonCard}>
+                <View style={styles.lessonTopRow}>
+                  <View style={styles.authorRow}>
+                    <View style={styles.authorMonogram}>
+                      <Text style={styles.authorMonogramText}>{authorInitial}</Text>
                     </View>
-
-                    <View style={styles.cropPill}>
-                      <Text style={styles.cropPillText}>{t(selectedLanguage, lesson.crop)}</Text>
+                    <View style={styles.authorMetaWrap}>
+                      <Text style={styles.lessonFarmer}>{lesson.farmerName}</Text>
+                      <Text style={styles.lessonMeta}>
+                        {lesson.locationName} · {formatDate(lesson.createdAt)}
+                      </Text>
                     </View>
                   </View>
 
-                  {/* Problem & Solution Blocks */}
-                  <View style={styles.lessonBodyBox}>
-                    <View style={styles.storyBlock}>
-                      <Text style={styles.blockLabel}>PROBLEM FACED</Text>
-                      <Text style={styles.blockText}>{lesson.problem}</Text>
-                    </View>
-
-                    <View style={styles.storyBlock}>
-                      <Text style={styles.blockLabel}>WHAT WAS TRIED</Text>
-                      <Text style={styles.blockText}>{lesson.tried}</Text>
-                    </View>
-
-                    <View style={[styles.storyBlock, styles.workedBlock]}>
-                      <Text style={[styles.blockLabel, { color: colors.emerald }]}>
-                        ✓ WHAT WORKED (PROVEN)
-                      </Text>
-                      <Text style={[styles.blockText, { color: '#ffffff' }]}>{lesson.worked}</Text>
-                    </View>
-                  </View>
-
-                  {/* Actions & Verification */}
-                  <View style={styles.lessonFooterRow}>
-                    <Pressable
-                      style={({ pressed }) => [styles.helpfulBtn, pressed && { opacity: 0.8 }]}
-                      onPress={() => handleHelpful(lesson.id)}
-                    >
-                      <Text style={styles.helpfulBtnText}>
-                        👍 {t(selectedLanguage, 'lessonHelpful')} ({lesson.helpfulCount || 0})
-                      </Text>
-                    </Pressable>
-
-                    {lesson.verifiedByAuthor ? (
-                      <View style={styles.verifiedOutcomeBadge}>
-                        <Text style={styles.verifiedOutcomeText}>
-                          ✓ {t(selectedLanguage, 'outcomeVerified')}
-                        </Text>
-                      </View>
-                    ) : isAuthor ? (
-                      <Pressable
-                        style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.8 }]}
-                        onPress={() => handleVerifyOutcome(lesson.id)}
-                      >
-                        <Text style={styles.verifyBtnText}>
-                          ⭐ {t(selectedLanguage, 'verifyOutcome')}
-                        </Text>
-                      </Pressable>
-                    ) : null}
+                  <View style={styles.cropTag}>
+                    <Text style={styles.cropTagText}>{t(selectedLanguage, lesson.crop)}</Text>
                   </View>
                 </View>
-              );
-            })
-          )}
-        </ScrollView>
-      </ImageBackground>
+
+                <View style={styles.lessonBodyBox}>
+                  <View style={styles.storyBlock}>
+                    <Text style={styles.blockLabel}>{t(selectedLanguage, 'lessonProblem')}</Text>
+                    <Text style={styles.blockText}>{lesson.problem}</Text>
+                  </View>
+
+                  <View style={styles.storyBlock}>
+                    <Text style={styles.blockLabel}>{t(selectedLanguage, 'lessonTried')}</Text>
+                    <Text style={styles.blockText}>{lesson.tried}</Text>
+                  </View>
+
+                  <View style={[styles.storyBlock, styles.workedBlock]}>
+                    <Text style={styles.workedLabel}>
+                      ✓ {t(selectedLanguage, 'lessonWorked')}
+                    </Text>
+                    <Text style={styles.workedText}>{lesson.worked}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.lessonFooterRow}>
+                  <Pressable
+                    style={({ pressed }) => [styles.helpfulBtn, pressed && styles.pressed]}
+                    onPress={() => handleHelpful(lesson.id)}
+                  >
+                    <Text style={styles.helpfulBtnText}>
+                      {t(selectedLanguage, 'lessonHelpful')} ({lesson.helpfulCount || 0})
+                    </Text>
+                  </Pressable>
+
+                  {lesson.verifiedByAuthor ? (
+                    <View style={styles.verifiedOutcomeBadge}>
+                      <Text style={styles.verifiedOutcomeText}>
+                        ✓ {t(selectedLanguage, 'lessonOutcomeVerified')}
+                      </Text>
+                    </View>
+                  ) : isAuthor ? (
+                    <Pressable
+                      style={({ pressed }) => [styles.verifyBtn, pressed && styles.pressed]}
+                      onPress={() => handleVerifyOutcome(lesson.id)}
+                    >
+                      <Text style={styles.verifyBtnText}>
+                        {t(selectedLanguage, 'verifyOutcome')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -303,273 +325,305 @@ export default function CommunityLessonsScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 44,
   },
-  headerRow: {
-    marginBottom: spacing.md,
+  pressed: {
+    opacity: 0.78,
+  },
+  header: {
+    marginBottom: 20,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
   backBtn: {
     alignSelf: 'flex-start',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  titleSection: {
-    marginBottom: spacing.lg,
+  headerActionBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
+  },
+  headerActionText: {
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
   title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.4,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 13,
-    color: colors.muted,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
   },
-
-  // Form Card
   formCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.92)',
-    borderRadius: radii.xl,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 24,
   },
   formHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 14,
   },
   formTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '700',
+    color: minimal.ink,
   },
   pointsBadge: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
+    backgroundColor: minimal.warningSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
+    borderColor: minimal.border,
   },
   pointsText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.gold,
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.warning,
+    letterSpacing: 0.4,
   },
   input: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    color: '#ffffff',
-    fontSize: 13,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: minimal.border,
+    color: minimal.ink,
+    fontSize: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     marginBottom: 10,
   },
   multilineInput: {
-    minHeight: 52,
+    minHeight: 58,
     textAlignVertical: 'top',
   },
   postBtn: {
-    backgroundColor: '#1b6334',
-    borderRadius: radii.full,
-    paddingVertical: 13,
+    backgroundColor: minimal.accent,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    paddingVertical: 15,
     alignItems: 'center',
     marginTop: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.4)',
   },
   postBtnDisabled: {
-    opacity: 0.5,
+    backgroundColor: minimal.disabledBg,
   },
   postBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '800',
+    color: minimal.accentInk,
+    fontSize: 15,
+    fontWeight: '700',
   },
-
-  // Lessons Feed
+  postBtnTextDisabled: {
+    color: minimal.disabledInk,
+  },
   listHeading: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: spacing.md,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 12,
     letterSpacing: -0.3,
   },
   helperText: {
-    color: colors.muted,
-    fontSize: 13,
+    color: minimal.inkSecondary,
+    fontSize: 14,
     textAlign: 'center',
     paddingVertical: 20,
   },
   lessonCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.xl,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 14,
   },
   lessonTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginBottom: 14,
+    gap: 10,
   },
   authorRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  authorAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+  authorMonogram: {
+    width: 38,
+    height: 38,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
   },
-  authorAvatarGlyph: {
-    fontSize: 16,
+  authorMonogramText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: minimal.accent,
+  },
+  authorMetaWrap: {
+    flex: 1,
   },
   lessonFarmer: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+    color: minimal.ink,
   },
   lessonMeta: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 1,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    marginTop: 2,
   },
-  cropPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.full,
+  cropTag: {
+    backgroundColor: minimal.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: minimal.border,
   },
-  cropPillText: {
-    fontSize: 10,
+  cropTagText: {
+    fontSize: 11,
     fontWeight: '700',
-    color: colors.emerald,
+    color: minimal.ink,
     textTransform: 'uppercase',
   },
   lessonBodyBox: {
     gap: 8,
-    marginBottom: spacing.md,
+    marginBottom: 14,
   },
   storyBlock: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: radii.md,
-    padding: 10,
+    backgroundColor: minimal.bg,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    padding: 12,
   },
   workedBlock: {
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    backgroundColor: minimal.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
+    borderColor: minimal.border,
   },
   blockLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.faint,
-    letterSpacing: 0.8,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.inkTertiary,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     marginBottom: 4,
   },
   blockText: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 18,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+  },
+  workedLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.accent,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  workedText: {
+    fontSize: 14,
+    color: minimal.ink,
+    fontWeight: '500',
+    lineHeight: 20,
   },
   lessonFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: minimal.border,
+    gap: 10,
   },
   helpfulBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radii.full,
+    backgroundColor: minimal.surfaceMuted,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: minimal.border,
   },
   helpfulBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    color: minimal.ink,
   },
   verifiedOutcomeBadge: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+    backgroundColor: minimal.accentSoft,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    paddingVertical: 6,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   verifiedOutcomeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.emerald,
-    letterSpacing: 0.4,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.accent,
   },
   verifyBtn: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.full,
+    backgroundColor: minimal.warningSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.3)',
+    borderColor: minimal.border,
   },
   verifyBtnText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: minimal.warning,
   },
 });

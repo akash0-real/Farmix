@@ -1,32 +1,32 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
 const SEVERITY_CONFIG = {
   low: {
-    color: colors.emerald,
-    bg: 'rgba(52, 211, 153, 0.12)',
-    border: 'rgba(52, 211, 153, 0.3)',
+    color: minimal.accent,
+    bg: minimal.accentSoft,
+    border: minimal.accent,
   },
   medium: {
-    color: colors.gold,
-    bg: 'rgba(251, 191, 36, 0.12)',
-    border: 'rgba(251, 191, 36, 0.3)',
+    color: minimal.warning,
+    bg: minimal.warningSoft,
+    border: minimal.warning,
   },
   moderate: {
-    color: colors.gold,
-    bg: 'rgba(251, 191, 36, 0.12)',
-    border: 'rgba(251, 191, 36, 0.3)',
+    color: minimal.warning,
+    bg: minimal.warningSoft,
+    border: minimal.warning,
   },
   high: {
-    color: colors.coral,
-    bg: 'rgba(248, 113, 113, 0.15)',
-    border: 'rgba(248, 113, 113, 0.35)',
+    color: minimal.danger,
+    bg: minimal.dangerSoft,
+    border: minimal.danger,
   },
   critical: {
-    color: colors.coral,
-    bg: 'rgba(248, 113, 113, 0.15)',
-    border: 'rgba(248, 113, 113, 0.35)',
+    color: minimal.danger,
+    bg: minimal.dangerSoft,
+    border: minimal.danger,
   },
 };
 
@@ -35,8 +35,13 @@ export default function SeverityIndicator({ level = 'low' }) {
   const config = SEVERITY_CONFIG[normalizedLevel] || SEVERITY_CONFIG.low;
 
   return (
-    <View style={[styles.container, { backgroundColor: config.bg, borderColor: config.border }]}>
-      <View style={[styles.pulseDot, { backgroundColor: config.color }]} />
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: config.bg, borderColor: config.border },
+      ]}
+    >
+      <View style={[styles.dot, { backgroundColor: config.color }]} />
       <Text style={[styles.text, { color: config.color }]}>
         {normalizedLevel.toUpperCase()}
       </Text>
@@ -51,11 +56,12 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: radii.full,
+    borderRadius: 8,
+    borderCurve: 'continuous',
     borderWidth: 1,
     alignSelf: 'flex-start',
   },
-  pulseDot: {
+  dot: {
     width: 6,
     height: 6,
     borderRadius: 3,

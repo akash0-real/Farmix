@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
 export default function MandiPriceCard({ item, selectedLanguage, t }) {
   const modalPrice = Math.round(item.modalPrice || 0);
@@ -16,8 +16,10 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
             {item.market} · {item.district}
           </Text>
         </View>
-        <View style={styles.modalPill}>
-          <Text style={styles.modalLabel}>{t(selectedLanguage, 'mandiModalPrice')}</Text>
+        <View style={styles.modalPriceBox}>
+          <Text style={styles.modalLabel}>
+            {t(selectedLanguage, 'mandiModalPrice')}
+          </Text>
           <Text style={styles.modalPrice}>₹{modalPrice.toLocaleString()}</Text>
         </View>
       </View>
@@ -26,7 +28,9 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
 
       <View style={styles.bottomRow}>
         <View style={styles.rangeItem}>
-          <Text style={styles.rangeLabel}>{t(selectedLanguage, 'mandiMinPrice')}</Text>
+          <Text style={styles.rangeLabel}>
+            {t(selectedLanguage, 'mandiMinPrice')}
+          </Text>
           <Text style={styles.rangeValue}>₹{minPrice.toLocaleString()}</Text>
         </View>
 
@@ -37,7 +41,9 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
         </View>
 
         <View style={styles.rangeItem}>
-          <Text style={styles.rangeLabel}>{t(selectedLanguage, 'mandiMaxPrice')}</Text>
+          <Text style={styles.rangeLabel}>
+            {t(selectedLanguage, 'mandiMaxPrice')}
+          </Text>
           <Text style={styles.rangeValue}>₹{maxPrice.toLocaleString()}</Text>
         </View>
 
@@ -51,12 +57,13 @@ export default function MandiPriceCard({ item, selectedLanguage, t }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 12,
   },
   topRow: {
     flexDirection: 'row',
@@ -65,38 +72,39 @@ const styles = StyleSheet.create({
   },
   cropInfo: {
     flex: 1,
-    paddingRight: spacing.sm,
+    paddingRight: 10,
   },
   crop: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   location: {
-    color: colors.muted,
-    fontSize: 12,
+    color: minimal.inkSecondary,
+    fontSize: 13,
     fontWeight: '500',
     marginTop: 3,
   },
-  modalPill: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderRadius: radii.md,
+  modalPriceBox: {
+    backgroundColor: minimal.accentSoft,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.25)',
+    borderColor: minimal.accent,
     paddingVertical: 6,
     paddingHorizontal: 12,
     alignItems: 'flex-end',
   },
   modalLabel: {
-    color: colors.emerald,
+    color: minimal.accent,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   modalPrice: {
-    color: '#ffffff',
+    color: minimal.ink,
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.2,
@@ -104,57 +112,58 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    marginVertical: spacing.md,
+    backgroundColor: minimal.border,
+    marginVertical: 14,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: 8,
   },
   rangeItem: {
     alignItems: 'flex-start',
   },
   rangeLabel: {
-    color: colors.faint,
+    color: minimal.inkTertiary,
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   rangeValue: {
-    color: colors.inkSecondary,
-    fontSize: 12,
+    color: minimal.ink,
+    fontSize: 13,
     fontWeight: '700',
     marginTop: 2,
   },
   rangeIndicator: {
     flex: 1,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 8,
   },
   rangeTrack: {
     height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: minimal.surfaceMuted,
     borderRadius: 2,
     overflow: 'hidden',
   },
   rangeFill: {
     height: '100%',
     width: '60%',
-    backgroundColor: colors.emerald,
+    backgroundColor: minimal.accent,
     borderRadius: 2,
   },
   unitBadge: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
+    backgroundColor: minimal.surfaceMuted,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: radii.sm,
+    borderRadius: 8,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.25)',
+    borderColor: minimal.border,
   },
   unitText: {
-    color: colors.gold,
+    color: minimal.inkSecondary,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.3,

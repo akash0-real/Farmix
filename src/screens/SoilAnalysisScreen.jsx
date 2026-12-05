@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  ImageBackground,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -14,14 +13,29 @@ import {
   View,
 } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
-import { analyzeSoil, getSoilTypeIcon, getMoistureColor, getPhColor } from '../services/soilAnalysisService';
+import { analyzeSoil } from '../services/soilAnalysisService';
 import { t } from '../languages/uiText';
 import { getTtsCode } from '../languages/languageConfig';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
-const farmImage = require('../assests/images/field.jpg');
+function getSemanticMoistureInk(moisture) {
+  const m = String(moisture || '').toLowerCase();
+  if (m.includes('dry')) return minimal.warning;
+  if (m.includes('moist')) return minimal.accent;
+  if (m.includes('wet')) return minimal.info;
+  if (m.includes('waterlog')) return minimal.danger;
+  return minimal.ink;
+}
 
-function ResultSection({ title, items, itemStyle }) {
+function getSemanticPhInk(phEstimate) {
+  const ph = String(phEstimate || '').toLowerCase();
+  if (ph.includes('acidic')) return minimal.danger;
+  if (ph.includes('neutral')) return minimal.accent;
+  if (ph.includes('alkaline')) return minimal.info;
+  return minimal.ink;
+}
+
+function ResultSection({ title, items }) {
   if (!items?.length) return null;
   return (
     <View style={styles.sectionCard}>
@@ -29,18 +43,20 @@ function ResultSection({ title, items, itemStyle }) {
       {items.map((item, i) => (
         <View key={i} style={styles.listItemRow}>
           <View style={styles.listBullet} />
-          <Text style={[styles.listItemText, itemStyle]}>{item}</Text>
+          <Text style={styles.listItemText}>{item}</Text>
         </View>
       ))}
     </View>
   );
 }
 
-function PropertyBadge({ label, value, color }) {
+function PropertyTile({ label, value, color }) {
   return (
-    <View style={[styles.propertyBadge, color && { borderColor: color }]}>
+    <View style={styles.propertyTile}>
       <Text style={styles.propertyLabel}>{label}</Text>
-      <Text style={[styles.propertyValue, color && { color }]}>{value || '—'}</Text>
+      <Text style={[styles.propertyValue, color ? { color } : null]}>
+        {value || '—'}
+      </Text>
     </View>
   );
 }
@@ -55,7 +71,7 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
   const requestCameraPermission = async () => {
     if (Platform.OS === 'android') {
       const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.CAMERA
+        PermissionsAndroid.PERMISSIONS.CAMERA,
       );
       return granted === PermissionsAndroid.RESULTS.GRANTED;
     }
@@ -68,7 +84,7 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
       if (!hasPermission) {
         Alert.alert(
           tt('soilCameraPermissionTitle'),
-          tt('soilCameraPermissionMessage')
+          tt('soilCameraPermissionMessage'),
         );
         return;
       }
@@ -94,7 +110,10 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
       setCapturedImage(asset);
       setAnalysisResult(null);
     } catch (error) {
-      Alert.alert(tt('soilCameraErrorTitle'), error?.message || tt('soilCameraOpenFailed'));
+      Alert.alert(
+        tt('soilCameraErrorTitle'),
+        error?.message || tt('soilCameraOpenFailed'),
+      );
     }
   };
 
@@ -119,7 +138,10 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
       setCapturedImage(asset);
       setAnalysisResult(null);
     } catch (error) {
-      Alert.alert(tt('soilGalleryErrorTitle'), error?.message || tt('soilGalleryOpenFailed'));
+      Alert.alert(
+        tt('soilGalleryErrorTitle'),
+        error?.message || tt('soilGalleryOpenFailed'),
+      );
     }
   };
 
@@ -154,7 +176,6 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
       ].join(' ');
 
       setTimeout(() => Tts.speak(speech), 500);
-
     } catch (error) {
       Alert.alert(tt('soilAnalysisFailedTitle'), error?.message || tt('saveFailed'));
     } finally {
@@ -194,209 +215,207 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Pressable onPress={onBack} style={styles.backBtn}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <Pressable
+              onPress={onBack}
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            >
               <Text style={styles.backText}>{tt('backArrow')}</Text>
             </Pressable>
-            <View style={styles.headerCenter}>
-              <Text style={styles.title}>🌍 {tt('soilAnalysis')}</Text>
-              <Text style={styles.subtitle}>{tt('soilAnalysisSubtitle')}</Text>
-            </View>
-            <View style={styles.headerSpacer} />
+
+            {capturedImage ? (
+              <Pressable
+                onPress={handleReset}
+                style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.headerActionText}>{tt('soilClearPhoto')}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          {/* Scanner Viewfinder Box */}
-          <View style={styles.scannerCard}>
+          <Text style={styles.title}>{tt('soilAnalysis')}</Text>
+          <Text style={styles.subtitle}>{tt('soilAnalysisSubtitle')}</Text>
+        </View>
+
+        <View style={styles.captureCard}>
+          <View style={styles.previewFrame}>
             {capturedImage?.uri ? (
-              <View style={styles.imagePreviewWrap}>
-                <Image source={{ uri: capturedImage.uri }} style={styles.previewImage} />
-                <View style={styles.scannerReticleTL} />
-                <View style={styles.scannerReticleTR} />
-                <View style={styles.scannerReticleBL} />
-                <View style={styles.scannerReticleBR} />
-              </View>
+              <Image source={{ uri: capturedImage.uri }} style={styles.previewImage} />
             ) : (
-              <View style={styles.emptyScanner}>
-                <View style={styles.scannerReticleTL} />
-                <View style={styles.scannerReticleTR} />
-                <View style={styles.scannerReticleBL} />
-                <View style={styles.scannerReticleBR} />
-                <View style={styles.emptyIconCircle}>
-                  <Text style={styles.emptyGlyph}>🌍</Text>
-                </View>
+              <View style={styles.emptyPreview}>
                 <Text style={styles.emptyTitle}>{tt('soilNoPhotoYet')}</Text>
                 <Text style={styles.emptyHint}>{tt('soilNoPhotoHint')}</Text>
               </View>
             )}
           </View>
 
-          {/* Actions Row */}
           <View style={styles.buttonRow}>
             <Pressable
-              style={({ pressed }) => [styles.captureBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.captureBtn, pressed && styles.pressed]}
               onPress={handleCapture}
             >
               <Text style={styles.captureBtnText}>
-                {capturedImage ? `📷 ${tt('soilRetake')}` : `📷 ${tt('soilOpenCamera')}`}
+                {capturedImage ? tt('soilRetake') : tt('soilOpenCamera')}
               </Text>
             </Pressable>
 
             <Pressable
-              style={({ pressed }) => [styles.galleryBtn, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.galleryBtn, pressed && styles.pressed]}
               onPress={handlePickFromGallery}
             >
-              <Text style={styles.galleryBtnText}>🖼️ {tt('soilGallery')}</Text>
+              <Text style={styles.galleryBtnText}>{tt('soilGallery')}</Text>
             </Pressable>
           </View>
 
-          {/* Analyze Primary CTA */}
           <Pressable
             style={({ pressed }) => [
               styles.analyzeBtn,
               (!capturedImage || isAnalyzing) && styles.btnDisabled,
-              pressed && capturedImage && !isAnalyzing && { opacity: 0.9 },
+              pressed && capturedImage && !isAnalyzing && styles.pressed,
             ]}
             onPress={handleAnalyze}
             disabled={!capturedImage || isAnalyzing}
           >
             {isAnalyzing ? (
               <View style={styles.analyzingRow}>
-                <ActivityIndicator color="#ffffff" />
-                <Text style={styles.analyzingText}>Analyzing Soil Composition...</Text>
+                <ActivityIndicator color={minimal.accentInk} />
+                <Text style={styles.analyzingText}>Analyzing soil sample...</Text>
               </View>
             ) : (
-              <Text style={styles.analyzeBtnText}>⚡ {tt('soilAnalyze')}</Text>
+              <Text
+                style={[
+                  styles.analyzeBtnText,
+                  (!capturedImage || isAnalyzing) && styles.analyzeBtnTextDisabled,
+                ]}
+              >
+                {tt('soilAnalyze')}
+              </Text>
             )}
           </Pressable>
+        </View>
 
-          {capturedImage && !analysisResult && (
-            <Pressable style={styles.resetBtn} onPress={handleReset}>
-              <Text style={styles.resetBtnText}>{tt('soilClearPhoto')}</Text>
-            </Pressable>
-          )}
+        {!analysisResult && (
+          <View style={styles.tipCard}>
+            <Text style={styles.tipHeading}>{tt('soilPhotoTips')}</Text>
+            {[tt('soilTip1'), tt('soilTip2'), tt('soilTip3'), tt('soilTip4')].map(
+              (tip, idx) => (
+                <View key={idx} style={styles.tipItem}>
+                  <Text style={styles.tipBullet}>·</Text>
+                  <Text style={styles.tipRow}>{tip}</Text>
+                </View>
+              ),
+            )}
+          </View>
+        )}
 
-          {/* Tips Card */}
-          {!analysisResult && (
-            <View style={styles.tipCard}>
-              <Text style={styles.tipHeading}>📋 {tt('soilPhotoTips')}</Text>
-              <Text style={styles.tipRow}>• {tt('soilTip1')}</Text>
-              <Text style={styles.tipRow}>• {tt('soilTip2')}</Text>
-              <Text style={styles.tipRow}>• {tt('soilTip3')}</Text>
-              <Text style={styles.tipRow}>• {tt('soilTip4')}</Text>
-            </View>
-          )}
-
-          {/* Results Panel */}
-          {capturedImage && analysisResult && (
-            <View style={styles.reportWrap}>
-              {/* Soil Type Banner */}
-              <View style={styles.soilTypeBanner}>
-                <Text style={styles.soilTypeIcon}>
-                  {getSoilTypeIcon(analysisResult.soilType)}
+        {capturedImage && analysisResult && (
+          <View style={styles.reportWrap}>
+            <View style={styles.soilTypeBanner}>
+              <View style={styles.soilTypeInfo}>
+                <Text style={styles.soilTypeLabel}>{tt('soilTypeDetected')}</Text>
+                <Text style={styles.soilTypeName}>{analysisResult.soilType}</Text>
+              </View>
+              <View style={styles.confidenceBadge}>
+                <Text style={styles.confidenceText}>
+                  {analysisResult.confidence} {tt('soilConfidence')}
                 </Text>
-                <View style={styles.soilTypeInfo}>
-                  <Text style={styles.soilTypeLabel}>{tt('soilTypeDetected')}</Text>
-                  <Text style={styles.soilTypeName}>{analysisResult.soilType}</Text>
+              </View>
+            </View>
+
+            <View style={styles.propertiesGrid}>
+              <PropertyTile label={tt('soilColor')} value={analysisResult.soilColor} />
+              <PropertyTile
+                label={tt('soilTexture')}
+                value={analysisResult.texture}
+                color={minimal.earth}
+              />
+              <PropertyTile
+                label={tt('soilMoisture')}
+                value={analysisResult.moisture}
+                color={getSemanticMoistureInk(analysisResult.moisture)}
+              />
+              <PropertyTile
+                label={tt('soilPh')}
+                value={analysisResult.phEstimate}
+                color={getSemanticPhInk(analysisResult.phEstimate)}
+              />
+              <PropertyTile
+                label={tt('soilOrganicMatter')}
+                value={analysisResult.organicMatter}
+                color={minimal.accent}
+              />
+            </View>
+
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryTitle}>{tt('soilSummary')}</Text>
+              <Text style={styles.summaryText}>{analysisResult.summary}</Text>
+            </View>
+
+            <Pressable
+              style={({ pressed }) => [styles.listenBtn, pressed && styles.pressed]}
+              onPress={handleListenResult}
+            >
+              <Text style={styles.listenBtnText}>{tt('soilListenAnalysis')}</Text>
+            </Pressable>
+
+            {analysisResult.bestCrops?.length > 0 && (
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionTitle}>{tt('soilBestCrops')}</Text>
+                <View style={styles.cropGrid}>
+                  {analysisResult.bestCrops.map((cropName, idx) => (
+                    <View key={`${cropName}-${idx}`} style={styles.bestCropTile}>
+                      <Text style={styles.bestCropText}>✓ {cropName}</Text>
+                    </View>
+                  ))}
                 </View>
-                <View style={styles.confidenceBadge}>
-                  <Text style={styles.confidenceText}>
-                    {analysisResult.confidence} {tt('soilConfidence')}
-                  </Text>
+              </View>
+            )}
+
+            {analysisResult.avoidCrops?.length > 0 && (
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionTitle}>{tt('soilAvoidCrops')}</Text>
+                <View style={styles.cropGrid}>
+                  {analysisResult.avoidCrops.map((cropName, idx) => (
+                    <View key={`${cropName}-${idx}`} style={styles.avoidCropTile}>
+                      <Text style={styles.avoidCropText}>{cropName}</Text>
+                    </View>
+                  ))}
                 </View>
               </View>
+            )}
 
-              {/* Soil Properties Grid */}
-              <View style={styles.propertiesGrid}>
-                <PropertyBadge
-                  label={tt('soilColor')}
-                  value={analysisResult.soilColor}
-                />
-                <PropertyBadge
-                  label={tt('soilTexture')}
-                  value={analysisResult.texture}
-                />
-                <PropertyBadge
-                  label={tt('soilMoisture')}
-                  value={analysisResult.moisture}
-                  color={getMoistureColor(analysisResult.moisture)}
-                />
-                <PropertyBadge
-                  label={tt('soilPh')}
-                  value={analysisResult.phEstimate}
-                  color={getPhColor(analysisResult.phEstimate)}
-                />
-                <PropertyBadge
-                  label={tt('soilOrganicMatter')}
-                  value={analysisResult.organicMatter}
-                />
-              </View>
+            <ResultSection
+              title={tt('soilImprovements')}
+              items={analysisResult.improvements}
+            />
 
-              {/* Summary Card */}
-              <View style={styles.summaryCard}>
-                <Text style={styles.summaryTitle}>📊 {tt('soilSummary')}</Text>
-                <Text style={styles.summaryText}>{analysisResult.summary}</Text>
-              </View>
+            <ResultSection
+              title={tt('soilSeasonalTips')}
+              items={analysisResult.seasonalTips}
+            />
 
-              {/* Listen Button */}
-              <Pressable
-                style={({ pressed }) => [styles.listenBtn, pressed && { opacity: 0.85 }]}
-                onPress={handleListenResult}
-              >
-                <Text style={styles.listenBtnText}>🔊 {tt('soilListenAnalysis')}</Text>
-              </Pressable>
-
-              {/* Best Crops */}
-              <ResultSection
-                title={`✅ ${tt('soilBestCrops')}`}
-                items={analysisResult.bestCrops}
-                itemStyle={styles.bestCropItem}
-              />
-
-              {/* Crops to Avoid */}
-              {analysisResult.avoidCrops?.length > 0 && (
-                <ResultSection
-                  title={`⚠️ ${tt('soilAvoidCrops')}`}
-                  items={analysisResult.avoidCrops}
-                  itemStyle={styles.avoidCropItem}
-                />
-              )}
-
-              {/* Improvements */}
-              <ResultSection
-                title={`🛠️ ${tt('soilImprovements')}`}
-                items={analysisResult.improvements}
-              />
-
-              {/* Seasonal Tips */}
-              <ResultSection
-                title={`📅 ${tt('soilSeasonalTips')}`}
-                items={analysisResult.seasonalTips}
-              />
-
-              {/* Disclaimer */}
+            {analysisResult.disclaimer ? (
               <View style={styles.disclaimerBox}>
-                <Text style={styles.disclaimerTitle}>⚠️ {tt('soilDisclaimer')}</Text>
+                <Text style={styles.disclaimerTitle}>{tt('soilDisclaimer')}</Text>
                 <Text style={styles.disclaimerText}>{analysisResult.disclaimer}</Text>
               </View>
+            ) : null}
 
-              {/* Scan Another */}
-              <Pressable style={styles.scanAgainBtn} onPress={handleReset}>
-                <Text style={styles.scanAgainText}>🌍 {tt('soilScanAnother')}</Text>
-              </Pressable>
-            </View>
-          )}
-        </ScrollView>
-      </ImageBackground>
+            <Pressable
+              style={({ pressed }) => [styles.scanAgainBtn, pressed && styles.pressed]}
+              onPress={handleReset}
+            >
+              <Text style={styles.scanAgainText}>{tt('soilScanAnother')}</Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -404,229 +423,168 @@ export default function SoilAnalysisScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 44,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   header: {
+    marginBottom: 20,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    marginTop: 4,
+    marginBottom: 14,
   },
   backBtn: {
+    alignSelf: 'flex-start',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  headerCenter: {
-    alignItems: 'center',
+  headerActionBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
+  },
+  headerActionText: {
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    fontWeight: '600',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
   },
   subtitle: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 2,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+    marginTop: 4,
   },
-  headerSpacer: {
-    width: 44,
-  },
-
-  // Scanner Viewfinder
-  scannerCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.xl,
+  captureCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
+    borderColor: minimal.border,
+    padding: 16,
+    marginBottom: 16,
+  },
+  previewFrame: {
+    width: '100%',
+    height: 220,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    backgroundColor: minimal.surfaceMuted,
     overflow: 'hidden',
-    marginBottom: spacing.lg,
-    minHeight: 240,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  imagePreviewWrap: {
-    width: '100%',
-    height: 260,
-    position: 'relative',
+    marginBottom: 14,
   },
   previewImage: {
     width: '100%',
     height: '100%',
     resizeMode: 'cover',
   },
-  emptyScanner: {
+  emptyPreview: {
     alignItems: 'center',
-    padding: spacing.xxl,
-    width: '100%',
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(217, 119, 6, 0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.3)',
-  },
-  emptyGlyph: {
-    fontSize: 28,
+    paddingHorizontal: 24,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '800',
-    color: colors.ink,
-    marginBottom: 4,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 6,
+    textAlign: 'center',
   },
   emptyHint: {
-    fontSize: 12,
-    color: colors.muted,
+    fontSize: 13,
+    color: minimal.inkSecondary,
     textAlign: 'center',
-    lineHeight: 18,
-    paddingHorizontal: spacing.lg,
+    lineHeight: 19,
   },
-
-  // Reticles
-  scannerReticleTL: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    width: 24,
-    height: 24,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    borderColor: colors.clay,
-  },
-  scannerReticleTR: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 24,
-    height: 24,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-    borderColor: colors.clay,
-  },
-  scannerReticleBL: {
-    position: 'absolute',
-    bottom: 14,
-    left: 14,
-    width: 24,
-    height: 24,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-    borderColor: colors.clay,
-  },
-  scannerReticleBR: {
-    position: 'absolute',
-    bottom: 14,
-    right: 14,
-    width: 24,
-    height: 24,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-    borderColor: colors.clay,
-  },
-
-  // Buttons
   buttonRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: spacing.md,
+    gap: 10,
+    marginBottom: 12,
   },
   captureBtn: {
     flex: 1,
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+    backgroundColor: minimal.earthSoft,
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.35)',
-    borderRadius: radii.md,
+    borderColor: minimal.earth,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   captureBtnText: {
-    color: colors.clay,
-    fontSize: 13,
-    fontWeight: '800',
+    color: minimal.earth,
+    fontSize: 14,
+    fontWeight: '700',
   },
   galleryBtn: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: radii.md,
+    borderColor: minimal.border,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   galleryBtnText: {
-    color: colors.inkSecondary,
-    fontSize: 13,
-    fontWeight: '700',
+    color: minimal.ink,
+    fontSize: 14,
+    fontWeight: '600',
   },
-
   analyzeBtn: {
-    backgroundColor: '#9a4c16',
-    borderRadius: radii.full,
+    backgroundColor: minimal.accent,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(251, 146, 60, 0.45)',
-    shadowColor: colors.clay,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
   },
   btnDisabled: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    shadowOpacity: 0,
-    elevation: 0,
+    backgroundColor: minimal.disabledBg,
   },
   analyzeBtnText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    color: minimal.accentInk,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  analyzeBtnTextDisabled: {
+    color: minimal.disabledInk,
   },
   analyzingRow: {
     flexDirection: 'row',
@@ -634,235 +592,246 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   analyzingText: {
-    color: colors.ink,
+    color: minimal.accentInk,
     fontSize: 14,
-    fontWeight: '700',
-  },
-  resetBtn: {
-    alignItems: 'center',
-    paddingVertical: 8,
-    marginBottom: spacing.md,
-  },
-  resetBtnText: {
-    color: colors.muted,
-    fontSize: 12,
     fontWeight: '600',
-    textDecorationLine: 'underline',
   },
-
-  // Tips
   tipCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.75)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
+    borderColor: minimal.border,
+    padding: 16,
   },
   tipHeading: {
-    color: colors.ink,
+    color: minimal.ink,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  tipItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 6,
+  },
+  tipBullet: {
+    color: minimal.inkTertiary,
     fontSize: 14,
-    fontWeight: '800',
-    marginBottom: 8,
+    lineHeight: 20,
+    fontWeight: '700',
   },
   tipRow: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginBottom: 4,
+    flex: 1,
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    lineHeight: 20,
   },
-
-  // Report
   reportWrap: {
-    marginTop: spacing.md,
+    gap: 14,
   },
   soilTypeBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
-    borderRadius: radii.lg,
+    justifyContent: 'space-between',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.35)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 18,
     gap: 12,
-  },
-  soilTypeIcon: {
-    fontSize: 28,
   },
   soilTypeInfo: {
     flex: 1,
   },
   soilTypeLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.clay,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.earth,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
+    marginBottom: 4,
   },
   soilTypeName: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    fontSize: 22,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.4,
   },
   confidenceBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.full,
+    backgroundColor: minimal.earthSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   confidenceText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: colors.inkSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    color: minimal.earth,
   },
-
-  // Properties Grid
   propertiesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.md,
+    gap: 10,
   },
-  propertyBadge: {
-    flex: 1,
-    minWidth: '45%',
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.md,
+  propertyTile: {
+    flexGrow: 1,
+    flexBasis: '46%',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 12,
-    alignItems: 'center',
+    borderColor: minimal.border,
+    padding: 14,
   },
   propertyLabel: {
-    fontSize: 9,
-    color: colors.muted,
+    fontSize: 11,
+    color: minimal.inkTertiary,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  propertyValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-
-  // Summary Card
-  summaryCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  summaryTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#ffffff',
     marginBottom: 6,
   },
-  summaryText: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
+  propertyValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: minimal.ink,
   },
-
-  // Audio Listen
+  summaryCard: {
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    padding: 16,
+  },
+  summaryTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 8,
+  },
+  summaryText: {
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 21,
+  },
   listenBtn: {
-    flexDirection: 'row',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: minimal.border,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderRadius: radii.full,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.3)',
-    marginBottom: spacing.md,
   },
   listenBtnText: {
-    color: colors.emerald,
-    fontSize: 13,
-    fontWeight: '800',
+    color: minimal.accent,
+    fontSize: 14,
+    fontWeight: '700',
   },
-
-  // Section
   sectionCard: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    padding: 16,
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    color: '#ffffff',
-    marginBottom: spacing.md,
+    fontWeight: '700',
+    color: minimal.ink,
+    marginBottom: 12,
+  },
+  cropGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  bestCropTile: {
+    backgroundColor: minimal.accentSoft,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  bestCropText: {
+    color: minimal.accent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  avoidCropTile: {
+    backgroundColor: minimal.dangerSoft,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  avoidCropText: {
+    color: minimal.danger,
+    fontSize: 13,
+    fontWeight: '600',
   },
   listItemRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
     marginBottom: 8,
   },
   listBullet: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.emerald,
-    marginTop: 6,
+    backgroundColor: minimal.accent,
+    marginTop: 7,
   },
   listItemText: {
     flex: 1,
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
   },
-  bestCropItem: {
-    color: colors.emerald,
-    fontWeight: '700',
-  },
-  avoidCropItem: {
-    color: colors.coral,
-  },
-
-  // Disclaimer
   disclaimerBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: spacing.md,
-    marginBottom: spacing.lg,
+    borderColor: minimal.border,
+    padding: 14,
   },
   disclaimerTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.gold,
+    fontSize: 13,
+    fontWeight: '700',
+    color: minimal.warning,
     marginBottom: 4,
   },
   disclaimerText: {
-    fontSize: 11,
-    color: colors.muted,
-    lineHeight: 16,
+    fontSize: 12,
+    color: minimal.inkSecondary,
+    lineHeight: 18,
   },
-
-  // Scan Again
   scanAgainBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: radii.full,
-    paddingVertical: 14,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    paddingVertical: 15,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: minimal.border,
   },
   scanAgainText: {
-    color: colors.ink,
-    fontSize: 14,
-    fontWeight: '800',
+    color: minimal.ink,
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

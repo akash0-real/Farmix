@@ -1,18 +1,25 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
 export default function PriceTable({ rows = [] }) {
   return (
     <View style={styles.table}>
       <View style={styles.headerRow}>
         <Text style={[styles.cell, styles.headerCell]}>Crop</Text>
-        <Text style={[styles.cell, styles.headerCell]}>Price</Text>
+        <Text style={[styles.cell, styles.headerCell, styles.rightAlign]}>
+          Price
+        </Text>
       </View>
-      {rows.map(item => (
-        <View style={styles.dataRow} key={item.crop}>
+      {rows.map((item, index) => (
+        <View
+          style={[styles.dataRow, index > 0 && styles.dataRowDivider]}
+          key={item.crop}
+        >
           <Text style={styles.cell}>{item.crop}</Text>
-          <Text style={[styles.cell, styles.priceCell]}>{item.price}</Text>
+          <Text style={[styles.cell, styles.priceCell, styles.rightAlign]}>
+            {item.price}
+          </Text>
         </View>
       ))}
     </View>
@@ -22,37 +29,46 @@ export default function PriceTable({ rows = [] }) {
 const styles = StyleSheet.create({
   table: {
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: radii.md,
+    borderColor: minimal.border,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     overflow: 'hidden',
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
+    backgroundColor: minimal.surface,
   },
   headerRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: minimal.surfaceMuted,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: minimal.border,
   },
   dataRow: {
     flexDirection: 'row',
+    backgroundColor: minimal.surface,
+  },
+  dataRowDivider: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.04)',
+    borderTopColor: minimal.border,
   },
   cell: {
     flex: 1,
-    padding: 12,
-    color: colors.inkSecondary,
-    fontSize: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: minimal.ink,
+    fontSize: 14,
+    fontWeight: '500',
   },
   headerCell: {
-    fontWeight: '800',
-    color: colors.emerald,
+    fontWeight: '700',
+    color: minimal.inkSecondary,
     fontSize: 11,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   priceCell: {
-    color: colors.gold,
+    color: minimal.accent,
     fontWeight: '700',
+  },
+  rightAlign: {
+    textAlign: 'right',
   },
 });

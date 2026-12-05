@@ -1,11 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radii, spacing } from '../theme/theme';
+import { minimal } from '../theme/theme';
 
 export default function PillarCard({ title, description, onPress }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       onPress={onPress}
     >
       <Text style={styles.title}>{title}</Text>
@@ -16,23 +16,27 @@ export default function PillarCard({ title, description, onPress }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(18, 36, 25, 0.85)',
-    borderRadius: radii.lg,
-    padding: spacing.lg,
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
+    padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: spacing.md,
+    borderColor: minimal.border,
+    marginBottom: 12,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   title: {
     fontSize: 17,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontWeight: '700',
+    color: minimal.ink,
     letterSpacing: -0.2,
   },
   description: {
     marginTop: 6,
-    fontSize: 13,
-    color: colors.muted,
-    lineHeight: 18,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
   },
 });

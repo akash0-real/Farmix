@@ -134,6 +134,12 @@ export const minimal = {
   borderActive: '#141815',
   danger: '#B91C1C',
   dangerSoft: '#FCECEC',
+  warning: '#9A6300',
+  warningSoft: '#FDF4E3',
+  info: '#1D5B79',
+  infoSoft: '#EBF3F7',
+  earth: '#9A4B22',
+  earthSoft: '#F8EDE7',
   disabledBg: '#D8D5CC',
   disabledInk: '#8A908A',
   radii: {

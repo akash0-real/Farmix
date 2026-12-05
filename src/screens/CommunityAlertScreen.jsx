@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Tts from 'react-native-tts';
 import {
-  ImageBackground,
   Linking,
   Pressable,
   ScrollView,
@@ -17,9 +16,8 @@ import {
 import { t } from '../languages/uiText';
 import { getTtsCode } from '../languages/languageConfig';
 import { translateAlerts } from '../services/translationService';
-import { colors, radii, spacing } from '../theme/theme';
-
-const farmImage = require('../assests/images/field.jpg');
+import SeverityIndicator from '../components/SeverityIndicator';
+import { minimal } from '../theme/theme';
 
 function severityRank(value) {
   const normalized = String(value || '').toLowerCase();
@@ -123,6 +121,25 @@ function groupAlerts(alerts) {
     });
 }
 
+function getSeverityAccent(severity) {
+  if (severity === 'high') {
+    return {
+      color: minimal.danger,
+      soft: minimal.dangerSoft,
+    };
+  }
+  if (severity === 'moderate') {
+    return {
+      color: minimal.warning,
+      soft: minimal.warningSoft,
+    };
+  }
+  return {
+    color: minimal.accent,
+    soft: minimal.accentSoft,
+  };
+}
+
 export default function CommunityAlertScreen({ selectedLanguage, onBack }) {
   const [alerts, setAlerts] = useState(() => getCommunityAlerts());
   const [translatedAlerts, setTranslatedAlerts] = useState([]);
@@ -159,7 +176,10 @@ export default function CommunityAlertScreen({ selectedLanguage, onBack }) {
     Tts.stop();
 
     const checklist = getActionChecklist(selectedLanguage, alert.severity);
-    const trendLabel = t(selectedLanguage, `alertTrend${String(alert.trend || 'stable').charAt(0).toUpperCase()}${String(alert.trend || 'stable').slice(1)}`);
+    const trendKey = `alertTrend${String(alert.trend || 'stable')
+      .charAt(0)
+      .toUpperCase()}${String(alert.trend || 'stable').slice(1)}`;
+    const trendLabel = t(selectedLanguage, trendKey);
 
     const speech = [
       `${alert.title}.`,
@@ -201,141 +221,184 @@ export default function CommunityAlertScreen({ selectedLanguage, onBack }) {
     });
   };
 
+  const displayAlerts = translatedAlerts.length > 0 ? translatedAlerts : groupedAlerts;
+
+  const summaryDistrict = useMemo(() => {
+    const locations = [...new Set(displayAlerts.map(item => item.locationName).filter(Boolean))];
+    if (locations.length === 0) return t(selectedLanguage, 'yourArea');
+    if (locations.length === 1) return locations[0];
+    return `${locations[0]} +${locations.length - 1}`;
+  }, [displayAlerts, selectedLanguage]);
+
+  const maxRadiusKm = useMemo(() => {
+    if (displayAlerts.length === 0) return 0;
+    return Math.max(...displayAlerts.map(item => Number(item.radiusKm || 0)));
+  }, [displayAlerts]);
+
   return (
     <View style={styles.container}>
-      <ImageBackground source={farmImage} style={styles.background} resizeMode="cover">
-        <View style={styles.overlayTop} />
-        <View style={styles.overlayGradient} />
-
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.headerRow}>
-            <Pressable style={styles.backBtn} onPress={onBack}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTopRow}>
+            <Pressable
+              style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+              onPress={onBack}
+            >
               <Text style={styles.backText}>{t(selectedLanguage, 'backArrow')}</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
+              onPress={callExpert}
+            >
+              <Text style={styles.headerActionText}>{t(selectedLanguage, 'alertCallExpert')}</Text>
             </Pressable>
           </View>
 
-          <View style={styles.titleSection}>
-            <Text style={styles.title}>🚨 {t(selectedLanguage, 'communityAlerts')}</Text>
-            <Text style={styles.subtitle}>{t(selectedLanguage, 'severityBasedAlerts')}</Text>
+          <Text style={styles.title}>{t(selectedLanguage, 'communityAlerts')}</Text>
+          <Text style={styles.subtitle}>{t(selectedLanguage, 'severityBasedAlerts')}</Text>
+        </View>
+
+        <View style={styles.summaryStrip}>
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>{t(selectedLanguage, 'area')}</Text>
+            <Text style={styles.summaryValue} numberOfLines={1}>
+              {summaryDistrict}
+            </Text>
           </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>{t(selectedLanguage, 'radius')}</Text>
+            <Text style={styles.summaryValue}>{maxRadiusKm} km</Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>{t(selectedLanguage, 'severity')}</Text>
+            <Text style={styles.summaryValue}>{displayAlerts.length}</Text>
+          </View>
+        </View>
 
-          {(translatedAlerts.length > 0 ? translatedAlerts : groupedAlerts).map(alert => {
-            const severity = String(alert.severity || '').toLowerCase();
-            const isChecked = checkedIds.has(alert.id);
-            const trendTextKey =
-              alert.trend === 'rising'
-                ? 'alertTrendRising'
-                : alert.trend === 'falling'
-                ? 'alertTrendFalling'
-                : 'alertTrendStable';
+        {displayAlerts.map(alert => {
+          const severity = String(alert.severity || '').toLowerCase();
+          const isChecked = checkedIds.has(alert.id);
+          const trendTextKey =
+            alert.trend === 'rising'
+              ? 'alertTrendRising'
+              : alert.trend === 'falling'
+              ? 'alertTrendFalling'
+              : 'alertTrendStable';
 
-            const checklist = getActionChecklist(selectedLanguage, severity);
+          const checklist = getActionChecklist(selectedLanguage, severity);
+          const severityTheme = getSeverityAccent(severity);
 
-            const isHigh = severity === 'high';
-            const isMod = severity === 'moderate';
-            const accentColor = isHigh ? colors.coral : isMod ? colors.gold : colors.emerald;
-
-            return (
-              <View
-                key={alert.id}
-                style={[
-                  styles.card,
-                  {
-                    borderColor: isHigh
-                      ? 'rgba(248, 113, 113, 0.4)'
-                      : isMod
-                      ? 'rgba(251, 191, 36, 0.35)'
-                      : 'rgba(52, 211, 153, 0.3)',
-                  },
-                ]}
-              >
-                {/* Outbreak Card Top */}
-                <View style={styles.cardTop}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.cardTitle}>{alert.title}</Text>
-                    <View style={[styles.radiusPill, { borderColor: accentColor + '40' }]}>
-                      <Text style={[styles.radiusText, { color: accentColor }]}>
-                        {alert.radiusKm} KM RADIUS
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.badgeRow}>
-                    <View style={styles.trendBadge}>
-                      <View style={[styles.trendDot, { backgroundColor: accentColor }]} />
-                      <Text style={styles.trendText}>{t(selectedLanguage, trendTextKey)}</Text>
-                    </View>
-                    <View style={styles.reportsBadge}>
-                      <Text style={styles.reportsText}>
-                        {t(selectedLanguage, 'alertFarmersReported', { count: alert.reportCount })}
-                      </Text>
-                    </View>
+          return (
+            <View
+              key={alert.id}
+              style={[
+                styles.card,
+                { borderLeftColor: severityTheme.color },
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <View style={styles.titleRow}>
+                  <Text style={styles.cardTitle}>{alert.title}</Text>
+                  <View style={[styles.radiusTag, { backgroundColor: severityTheme.soft }]}>
+                    <Text style={[styles.radiusText, { color: severityTheme.color }]}>
+                      {alert.radiusKm} km
+                    </Text>
                   </View>
                 </View>
 
-                <Text style={styles.cardMessage}>{alert.message}</Text>
-
-                <View style={styles.metaRow}>
-                  <Text style={styles.metaLocation}>📍 {alert.locationName}</Text>
-                  <Text style={styles.metaTime}>
-                    {new Date(alert.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </Text>
-                </View>
-
-                {/* Immediate Action Checklist */}
-                <View style={styles.checklistCard}>
-                  <Text style={styles.checklistTitle}>⚡ {t(selectedLanguage, 'alertDoNow')}</Text>
-                  {checklist.map((step, idx) => (
-                    <View key={`${alert.id}-step-${idx}`} style={styles.checklistItemRow}>
-                      <View style={[styles.stepBullet, { backgroundColor: accentColor }]} />
-                      <Text style={styles.checklistItemText}>{step}</Text>
-                    </View>
-                  ))}
-                </View>
-
-                {/* Action Buttons Row */}
-                <View style={styles.actionsGrid}>
-                  <Pressable
-                    style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.8 }]}
-                    onPress={() => speakAlert(alert)}
-                  >
-                    <Text style={styles.actionText}>🔊 {t(selectedLanguage, 'alertHear')}</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.8 }]}
-                    onPress={() => shareAlert(alert)}
-                  >
-                    <Text style={styles.actionText}>📤 {t(selectedLanguage, 'alertShare')}</Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.actionBtn,
-                      isChecked && styles.checkedBtn,
-                      pressed && { opacity: 0.8 },
-                    ]}
-                    onPress={() => markChecked(alert.id)}
-                  >
-                    <Text style={[styles.actionText, isChecked && { color: colors.emerald }]}>
-                      {isChecked ? '✅ ' : '☑️ '}{t(selectedLanguage, 'alertMarkChecked')}
+                <View style={styles.badgeRow}>
+                  <SeverityIndicator level={severity || 'low'} />
+                  <View style={styles.metaBadge}>
+                    <View
+                      style={[styles.trendDot, { backgroundColor: severityTheme.color }]}
+                    />
+                    <Text style={styles.trendText}>{t(selectedLanguage, trendTextKey)}</Text>
+                  </View>
+                  <View style={styles.metaBadge}>
+                    <Text style={styles.reportsText}>
+                      {t(selectedLanguage, 'alertFarmersReported', {
+                        count: alert.reportCount,
+                      })}
                     </Text>
-                  </Pressable>
-
-                  <Pressable
-                    style={({ pressed }) => [styles.actionBtn, styles.callBtn, pressed && { opacity: 0.8 }]}
-                    onPress={callExpert}
-                  >
-                    <Text style={[styles.actionText, { color: colors.gold }]}>
-                      📞 {t(selectedLanguage, 'alertCallExpert')}
-                    </Text>
-                  </Pressable>
+                  </View>
                 </View>
               </View>
-            );
-          })}
-        </ScrollView>
-      </ImageBackground>
+
+              <Text style={styles.cardMessage}>{alert.message}</Text>
+
+              <View style={styles.metaRow}>
+                <Text style={styles.metaLocation}>{alert.locationName}</Text>
+                <Text style={styles.metaTime}>
+                  {new Date(alert.createdAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Text>
+              </View>
+
+              <View style={styles.checklistCard}>
+                <Text style={styles.checklistTitle}>{t(selectedLanguage, 'alertDoNow')}</Text>
+                {checklist.map((step, idx) => (
+                  <View key={`${alert.id}-step-${idx}`} style={styles.checklistItemRow}>
+                    <View
+                      style={[styles.stepBullet, { backgroundColor: severityTheme.color }]}
+                    />
+                    <Text style={styles.checklistItemText}>{step}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.actionsGrid}>
+                <Pressable
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                  onPress={() => speakAlert(alert)}
+                >
+                  <Text style={styles.actionText}>{t(selectedLanguage, 'alertHear')}</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                  onPress={() => shareAlert(alert)}
+                >
+                  <Text style={styles.actionText}>{t(selectedLanguage, 'alertShare')}</Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    isChecked && styles.checkedBtn,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => markChecked(alert.id)}
+                >
+                  <Text style={[styles.actionText, isChecked && styles.checkedText]}>
+                    {isChecked ? '✓ ' : ''}
+                    {t(selectedLanguage, 'alertMarkChecked')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    styles.callBtn,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={callExpert}
+                >
+                  <Text style={styles.callBtnText}>{t(selectedLanguage, 'alertCallExpert')}</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -343,111 +406,155 @@ export default function CommunityAlertScreen({ selectedLanguage, onBack }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.ground,
-  },
-  background: {
-    flex: 1,
-    backgroundColor: '#07130a',
-  },
-  overlayTop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(5, 14, 8, 0.88)',
-  },
-  overlayGradient: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '40%',
-    backgroundColor: 'rgba(5, 18, 9, 0.6)',
+    backgroundColor: minimal.bg,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    padding: spacing.xl,
-    paddingBottom: 60,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 44,
   },
-  headerRow: {
-    marginBottom: spacing.md,
+  pressed: {
+    opacity: 0.78,
+  },
+  header: {
+    marginBottom: 18,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
   backBtn: {
     alignSelf: 'flex-start',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: minimal.border,
   },
   backText: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
-  titleSection: {
-    marginBottom: spacing.lg,
+  headerActionBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
+    backgroundColor: minimal.surface,
+    borderWidth: 1,
+    borderColor: minimal.border,
+  },
+  headerActionText: {
+    color: minimal.warning,
+    fontSize: 13,
+    fontWeight: '600',
   },
   title: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#ffffff',
-    letterSpacing: -0.4,
+    fontSize: 26,
+    fontWeight: '800',
+    color: minimal.ink,
+    letterSpacing: -0.6,
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 13,
-    color: colors.muted,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+  },
+  summaryStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: minimal.border,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    marginBottom: 16,
+  },
+  summaryItem: {
+    flex: 1,
+  },
+  summaryDivider: {
+    width: 1,
+    height: 26,
+    backgroundColor: minimal.border,
+    marginHorizontal: 12,
+  },
+  summaryLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: minimal.inkTertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: minimal.ink,
   },
   card: {
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-    backgroundColor: 'rgba(18, 36, 25, 0.88)',
+    backgroundColor: minimal.surface,
+    borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
+    borderColor: minimal.border,
+    borderLeftWidth: 4,
+    padding: 16,
+    marginBottom: 14,
   },
   cardTop: {
-    marginBottom: spacing.sm,
+    marginBottom: 10,
   },
   titleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 8,
-    marginBottom: 6,
+    gap: 10,
+    marginBottom: 8,
   },
   cardTitle: {
     flex: 1,
     fontSize: 17,
-    fontWeight: '800',
-    color: '#ffffff',
+    fontWeight: '700',
+    color: minimal.ink,
     letterSpacing: -0.2,
   },
-  radiusPill: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
-    borderWidth: 1,
+  radiusTag: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   radiusText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '700',
   },
   badgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
-  trendBadge: {
+  metaBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
+    backgroundColor: minimal.surfaceMuted,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: minimal.radii.sm,
+    borderCurve: 'continuous',
   },
   trendDot: {
     width: 6,
@@ -455,58 +562,50 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   trendText: {
-    color: colors.inkSecondary,
-    fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  reportsBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radii.full,
+    color: minimal.inkSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
   reportsText: {
-    color: colors.muted,
-    fontSize: 10,
+    color: minimal.inkSecondary,
+    fontSize: 11,
     fontWeight: '600',
   },
   cardMessage: {
-    fontSize: 13,
-    color: colors.inkSecondary,
-    lineHeight: 19,
-    marginBottom: spacing.sm,
+    fontSize: 14,
+    color: minimal.inkSecondary,
+    lineHeight: 20,
+    marginBottom: 10,
   },
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: spacing.md,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-    marginBottom: spacing.md,
+    borderBottomColor: minimal.border,
+    marginBottom: 12,
   },
   metaLocation: {
-    color: colors.muted,
-    fontSize: 11,
+    color: minimal.inkTertiary,
+    fontSize: 12,
     fontWeight: '600',
   },
   metaTime: {
-    color: colors.faint,
-    fontSize: 11,
+    color: minimal.inkTertiary,
+    fontSize: 12,
   },
-
-  // Immediate Action Checklist
   checklistCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: radii.md,
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     padding: 12,
-    marginBottom: spacing.md,
+    marginBottom: 12,
   },
   checklistTitle: {
-    color: colors.ink,
+    color: minimal.ink,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 8,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
@@ -520,44 +619,53 @@ const styles = StyleSheet.create({
   stepBullet: {
     width: 5,
     height: 5,
-    borderRadius: 2.5,
-    marginTop: 6,
+    borderRadius: 3,
+    marginTop: 7,
   },
   checklistItemText: {
     flex: 1,
-    color: colors.inkSecondary,
-    fontSize: 12,
-    lineHeight: 17,
+    color: minimal.inkSecondary,
+    fontSize: 13,
+    lineHeight: 19,
   },
-
-  // Actions Grid
   actionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   actionBtn: {
-    flex: 1,
-    minWidth: '46%',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: radii.md,
+    flexGrow: 1,
+    flexBasis: '46%',
+    backgroundColor: minimal.surfaceMuted,
+    borderRadius: minimal.radii.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    paddingVertical: 10,
+    borderColor: minimal.border,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionText: {
-    color: colors.ink,
-    fontSize: 12,
-    fontWeight: '700',
+    color: minimal.ink,
+    fontSize: 13,
+    fontWeight: '600',
   },
   checkedBtn: {
-    backgroundColor: 'rgba(52, 211, 153, 0.12)',
-    borderColor: 'rgba(52, 211, 153, 0.3)',
+    backgroundColor: minimal.accentSoft,
+    borderColor: minimal.accent,
+  },
+  checkedText: {
+    color: minimal.accent,
+    fontWeight: '700',
   },
   callBtn: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderColor: 'rgba(251, 191, 36, 0.25)',
+    backgroundColor: minimal.warningSoft,
+    borderColor: minimal.border,
+  },
+  callBtnText: {
+    color: minimal.warning,
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
