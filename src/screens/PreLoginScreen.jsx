@@ -10,7 +10,7 @@ import {
 import { t } from '../languages/uiText';
 import { minimal } from '../theme/theme';
 
-const farmImage = require('../assests/images/field.jpg');
+const onboardingArt = require('../assests/images/onboarding-art.png');
 
 export default function PreLoginScreen({
   selectedLanguage,
@@ -31,29 +31,27 @@ export default function PreLoginScreen({
     <View style={styles.container}>
       <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
         <View style={styles.topBar}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandMark} />
-            <Text style={styles.wordmark}>Farmix</Text>
-          </View>
           <Text style={styles.languageLabel}>
             {selectedLanguage || 'English'}
           </Text>
         </View>
 
-        <View style={styles.heroCenter}>
+        <View style={styles.headerBlock}>
+          <Text style={styles.wordmark}>Farmix</Text>
+          <Text style={styles.heroTitle}>
+            {t(selectedLanguage, 'heroTitle')}
+          </Text>
+          <Text style={styles.heroSub}>
+            {t(selectedLanguage, 'heroSub')}
+          </Text>
+        </View>
+
+        <View style={styles.illustrationWrap}>
           <Image
-            source={farmImage}
-            style={styles.heroImage}
-            resizeMode="cover"
+            source={onboardingArt}
+            style={styles.illustration}
+            resizeMode="contain"
           />
-          <View style={styles.copyBlock}>
-            <Text style={styles.heroTitle}>
-              {t(selectedLanguage, 'heroTitle')}
-            </Text>
-            <Text style={styles.heroSub}>
-              {t(selectedLanguage, 'heroSub')}
-            </Text>
-          </View>
         </View>
 
         <View style={styles.actions}>
@@ -95,72 +93,61 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
     paddingTop: 16,
-    paddingBottom: 28,
-    justifyContent: 'space-between',
+    paddingBottom: 24,
   },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  brandMark: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    backgroundColor: minimal.accent,
-  },
-  wordmark: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    color: minimal.ink,
+    alignItems: 'flex-end',
   },
   languageLabel: {
     color: minimal.inkSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
-  heroCenter: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingVertical: 20,
-  },
-  heroImage: {
-    width: '100%',
-    height: 280,
-    borderRadius: minimal.radii.lg,
-    borderWidth: 1,
-    borderColor: minimal.border,
-    backgroundColor: minimal.surfaceMuted,
-  },
-  copyBlock: {
+  headerBlock: {
+    alignItems: 'center',
     marginTop: 28,
+  },
+  wordmark: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    color: minimal.ink,
+    textAlign: 'center',
   },
   heroTitle: {
     color: minimal.ink,
-    fontSize: 34,
-    fontWeight: '800',
-    lineHeight: 40,
-    letterSpacing: -0.9,
+    fontSize: 22,
+    fontWeight: '500',
+    lineHeight: 30,
+    letterSpacing: -0.3,
+    textAlign: 'center',
+    marginTop: 12,
   },
   heroSub: {
     color: minimal.inkSecondary,
-    fontSize: 15,
-    lineHeight: 22,
-    marginTop: 10,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  illustrationWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  illustration: {
+    width: '82%',
+    maxWidth: 310,
+    aspectRatio: 1,
   },
   actions: {
     gap: 4,
   },
   primaryButton: {
     backgroundColor: minimal.ink,
-    height: 54,
+    height: 56,
     borderRadius: minimal.radii.lg,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -175,7 +162,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonText: {
-    color: minimal.ink,
+    color: minimal.inkSecondary,
     fontSize: 14,
     fontWeight: '600',
   },

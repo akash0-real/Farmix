@@ -137,10 +137,10 @@ export const minimal = {
   disabledBg: '#D8D5CC',
   disabledInk: '#8A908A',
   radii: {
-    sm: 8,
-    md: 10,
-    lg: 12,
-    sheet: 18,
+    sm: 12,
+    md: 16,
+    lg: 20,
+    sheet: 28,
   },
 };
 
